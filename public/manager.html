@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>بوابة المدير | Layalin</title>
+  <link rel="icon" type="image/jpeg" href="/images/layalin-logo.jpg">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script defer src="/vendor/jsQR.js"></script>
+  <script defer src="/js/common.js"></script>
+  <script defer src="/js/crm-catalog.js"></script>
+  <script defer src="/js/i18n.js"></script>
+  <script defer src="/js/pages/manager.js"></script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="navbar-inner">
+      <div class="brand">
+        <img class="brand-logo" src="/images/layalin-logo.jpg" alt="LAYALIN">
+        <span>Layalin — الإدارة</span>
+      </div>
+      <div class="nav-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="theme-toggle-btn" title="تبديل الوضع">☀️ فاتح</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="lang-toggle-btn" title="Switch Language">EN</button>
+        <div id="mgr-nav-session" class="nav-actions hidden">
+          <span class="badge badge-approved" id="mgr-user-label"></span>
+          <button type="button" class="btn btn-secondary btn-sm" id="mgr-logout-btn">تسجيل خروج</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="mgr-login-gate" class="card auth-gate stack-md">
+      <div>
+        <span class="badge badge-approved">دخول خاص بالإدارة</span>
+        <h1 style="margin:6px 0 4px; font-size:1.45rem;">تسجيل دخول المدير</h1>
+        <p class="muted" style="margin:0; font-size:0.9rem;">أدخل اسم المستخدم وكلمة السر الخاصة بحساب المدير.</p>
+      </div>
+
+      <form id="mgr-login-form" class="stack-sm">
+        <div class="form-group">
+          <label class="form-label" for="mgr-username">اسم المستخدم</label>
+          <input class="form-control" id="mgr-username" type="text" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="mgr-password">كلمة السر</label>
+          <input class="form-control" id="mgr-password" type="password" autocomplete="current-password" required>
+        </div>
+        <div id="mgr-login-error" class="alert alert-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-block">دخول لوحة المدير</button>
+      </form>
+    </section>
+
+    <section id="mgr-workspace" class="hidden stack-md" style="margin-top:22px;">
+      <div class="row-between">
+        <div>
+          <h1 style="margin:0; font-size:1.5rem;">لوحة تحكم المدير — الإدارة والـ CRM</h1>
+          <p class="muted" style="margin:2px 0 0; font-size:0.92rem;">مقسّمة إلى قسمين لسهولة العمل: قسم الحجوزات والإيفينتات، وقسم الـ CRM والمهام والتقويم.</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="mgr-refresh-btn">تحديث البيانات</button>
+      </div>
+
+      <div class="portal-split-nav" role="tablist" aria-label="أقسام لوحة المدير">
+        <button type="button" class="portal-half-btn active" data-mgr-half="ops">1. الحجوزات، الإيفينتات وفحص QR</button>
+        <button type="button" class="portal-half-btn" data-mgr-half="crm">2. نظام الـ CRM وتوزيع المهام والتقويم</button>
+      </div>
+
+      <div id="mgr-half-ops" class="stack-md">
+        <section class="kpi-grid" id="mgr-kpis"></section>
+
+        <!-- Manager Notifications -->
+        <section class="card stack-sm">
+          <div class="row-between">
+            <h2 class="card-title" style="margin:0;">إشعارات المدير</h2>
+            <button type="button" class="btn btn-secondary btn-sm" id="mgr-mark-read-btn">تحديد كمقروء</button>
+          </div>
+          <div id="mgr-notifications" class="stack-sm"></div>
+        </section>
+
+        <div class="split-grid">
+          <section class="stack-sm">
+            <div class="tabs" id="mgr-tabs" style="margin-bottom:0;"></div>
+            <section id="mgr-bookings-list" class="stack-md"></section>
+            <div id="mgr-bookings-pagination" class="pagination-footer hidden"></div>
+          </section>
+
+          <!-- Manager Create Booking (Package or Custom) -->
+          <section class="card stack-md sticky-panel" id="mgr-create-booking-section">
+        <div class="row-between">
+          <div>
+            <h2 class="card-title" style="margin:0;">إنشاء طلب حجز جديد من المدير</h2>
+            <p class="muted" style="margin:2px 0 0; font-size:0.88rem;">يمكنك اختيار باقة جاهزة أو طلب مخصص، وسيصل إشعار فوري للموظف.</p>
+          </div>
+          <div class="tabs" style="margin:0;">
+            <button type="button" class="tab-btn active" id="mgr-mode-pkg-btn">اختيار باقة</button>
+            <button type="button" class="tab-btn" id="mgr-mode-custom-btn">طلب مخصص</button>
+            <button type="button" class="tab-btn" id="mgr-mode-offer-btn">عرض باقة جديد</button>
+          </div>
+        </div>
+
+        <form id="mgr-create-booking-form" class="stack-sm">
+          <div id="mgr-package-select-group" class="form-group">
+            <label class="form-label" for="mgr-event-select">الباقة / القاعة</label>
+            <select class="form-control" id="mgr-event-select"></select>
+            <div id="mgr-selected-pkg-preview" class="selected-pkg-preview">
+              <img id="mgr-selected-pkg-img" src="/images/pkg-royal-wedding.jpg" alt="الباقة المختارة" />
+              <div class="selected-pkg-details" style="flex:1;">
+                <strong id="mgr-selected-pkg-title">باقة الزفاف)</strong>
+                <span id="mgr-selected-pkg-meta">قاعة جراند ستار -اسيوط — 32,000 ج.م</span>
+              </div>
+              <div style="display:flex; gap:6px; flex-shrink:0;">
+                <button type="button" class="btn btn-secondary btn-sm" id="mgr-edit-pkg-btn">تعديل الباقة</button>
+                <button type="button" class="btn btn-danger btn-sm" id="mgr-delete-pkg-btn">حذف</button>
+              </div>
+            </div>
+            <div id="mgr-package-visual-grid" class="pkg-visual-grid"></div>
+          </div>
+
+          <div id="mgr-custom-options" class="custom-booking-box stack-sm hidden">
+            <div class="form-group">
+              <label class="form-label" for="mgr-custom-venue">اختيار المكان / الكافية</label>
+              <select class="form-control" id="mgr-custom-venue">
+                <option value="Alegria">Alegria</option>
+                <option value="RoyalGate">RoyalGate</option>
+                <option value="Happy Dolphin">Happy Dolphin</option>
+                <option value="Royal Gate Conference Hall">Royal Gate Conference Hall (200 فرد)</option>
+                <option value="Royal Gate — Rooftop">Royal Gate — Rooftop (100 فرد)</option>
+                <option value="Royal Gate — Meeting Office">Royal Gate — Meeting Office (15 فرد)</option>
+                <option value="Royal Gate — Main Garden">Royal Gate — Main Garden (150 فرد)</option>
+                <option value="Royal Gate — Upper Garden">Royal Gate — Upper Garden (70 فرد)</option>
+                <option value="Royal Gate — Exterior Nile Area">Royal Gate — Exterior Nile Area (100 فرد)</option>
+                <option value="Royal Gate — Lounge">Royal Gate — Lounge (50 فرد)</option>
+                <option value="Royal Gate — Small Meeting Roof">Royal Gate — Small Meeting Roof (15 فرد)</option>
+                <option value="Royal Gate — The Horizon">Royal Gate — The Horizon (20 فرد)</option>
+                <option value="Royal Gate — Indoor Hall">Royal Gate — Indoor Hall (80 فرد)</option>
+                <option value="Alegria Cafe — أسيوط">Alegria Cafe — أسيوط (80 فرد)</option>
+                <option value="Happy Dolphin — أسيوط">Happy Dolphin — أسيوط (150 فرد)</option>
+              </select>
+              <div class="custom-venue-preview">
+                <img id="mgr-custom-venue-img" src="/photos/Screenshot 2026-12-03 182709.png" alt="صورة المكان المختار">
+                <span class="venue-name-overlay" id="mgr-venue-name-overlay">Alegria</span>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <span class="form-label">هل تريد كراسي؟</span>
+                <div class="choice-pills">
+                  <label class="choice-pill"><input type="radio" name="mgrWantsChairs" value="yes" checked><span>نعم</span></label>
+                  <label class="choice-pill"><input type="radio" name="mgrWantsChairs" value="no"><span>لا</span></label>
+                </div>
+              </div>
+              <div class="form-group">
+                <span class="form-label">هل تريد ساوند سيستيم؟</span>
+                <div class="choice-pills">
+                  <label class="choice-pill"><input type="radio" name="mgrWantsSound" value="yes" checked><span>نعم</span></label>
+                  <label class="choice-pill"><input type="radio" name="mgrWantsSound" value="no"><span>لا</span></label>
+                </div>
+              </div>
+            </div>
+
+            <div id="mgr-chairs-details" class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mgr-chair-style">شكل الكراسي</label>
+                <select class="form-control" id="mgr-chair-style">
+                  <option value="كراسي شيفاري ذهبي">كراسي شيفاري ذهبي</option>
+                  <option value="كراسي أبيض مبطن">كراسي أبيض مبطن</option>
+                  <option value="كراسي VIP لاونج">كراسي VIP لاونج</option>
+                  <option value="كراسي مسرح / مؤتمرات">كراسي مسرح / مؤتمرات</option>
+                  <option value="كراسي حرف L">كراسي حرف L</option>
+                  <option value="كراسي حرف V">كراسي حرف V</option>
+                  <option value="كراسي حرف W">كراسي حرف W</option>
+                </select>
+                <div class="custom-venue-preview">
+                  <img id="mgr-chair-style-img" src="/images/chair-chiavari-gold.jpg" alt="صورة شكل الكراسي المختار">
+                  <span class="venue-name-overlay" id="mgr-chair-style-name-overlay">كراسي شيفاري ذهبي</span>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mgr-chairs-count">عدد الكراسي</label>
+                <input class="form-control tabular" id="mgr-chairs-count" type="number" min="1" max="2000" value="50">
+              </div>
+            </div>
+
+            <div id="mgr-sound-details" class="form-group">
+              <label class="form-label" for="mgr-sound-count">عدد الساوند سيستيم</label>
+              <input class="form-control tabular" id="mgr-sound-count" type="number" min="1" max="50" value="1">
+            </div>
+
+            <div id="mgr-custom-pdf-extras"></div>
+          </div>
+
+          <div class="form-group">
+            <span class="form-label">عاوز خدمة تصوير؟ <span class="muted tabular" id="mgr-photo-price-label">(+2,000 ج.م)</span></span>
+            <div class="choice-pills">
+              <label class="choice-pill"><input type="radio" name="mgrWantsPhotography" value="yes"><span>نعم</span></label>
+              <label class="choice-pill"><input type="radio" name="mgrWantsPhotography" value="no" checked><span>لا</span></label>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="mgr-customer-name">اسم العميل</label>
+              <input class="form-control" id="mgr-customer-name" type="text" placeholder="اسم العميل (اختياري)">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-customer-phone">هاتف العميل</label>
+              <input class="form-control tabular" id="mgr-customer-phone" type="tel" placeholder="010xxxxxxxx">
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="mgr-party-title">عنوان المناسبة</label>
+              <input class="form-control" id="mgr-party-title" type="text" required placeholder="مثال: حفل خطوبة أو عيد ميلاد">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-requested-date">التاريخ المطلوب</label>
+              <input class="form-control tabular" id="mgr-requested-date" type="date" required>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="mgr-guest-count">عدد المدعوين</label>
+              <input class="form-control tabular" id="mgr-guest-count" type="number" min="1" value="80" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-booking-notes">ملاحظات</label>
+              <input class="form-control" id="mgr-booking-notes" type="text" placeholder="تفاصيل إضافية...">
+            </div>
+          </div>
+
+          <div class="card-subtle row-between">
+            <div>
+              <span class="muted" style="font-size:0.85rem;">السعر المقدر:</span>
+              <strong id="mgr-booking-price-preview" class="tabular" style="font-size:1.15rem; color:var(--accent-primary);">0 ج.م</strong>
+            </div>
+            <button type="submit" class="btn btn-primary">تأكيد الحجز وإرسال إشعار للموظف</button>
+          </div>
+        </form>
+
+        <form id="mgr-offer-form" class="stack-sm hidden">
+          <input type="hidden" id="mgr-offer-edit-id" value="">
+          <input type="hidden" id="mgr-offer-preset-image" value="">
+          <div id="mgr-pdf-preset-builder"></div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="mgr-offer-title">اسم الباقة / العرض</label>
+              <input class="form-control" id="mgr-offer-title" type="text" required placeholder="مثال: باقة الزفاف الذهبية">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-offer-venue">المكان / القاعة</label>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <select class="form-control" id="mgr-offer-venue" style="flex:1;"></select>
+                <button type="button" class="btn btn-secondary btn-sm" id="mgr-add-venue-btn">+ إضافة</button>
+              </div>
+              <div id="mgr-venue-editor" class="hidden" style="display:flex; gap:6px; margin-top:6px;">
+                <input class="form-control" id="mgr-venue-custom-input" type="text" placeholder="اسم المكان أو القاعة الجديدة..." style="flex:1;">
+                <button type="button" class="btn btn-primary btn-sm" id="mgr-save-venue-btn">حفظ</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="mgr-cancel-venue-btn">إلغاء</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="mgr-offer-price">السعر (ج.م)</label>
+              <input class="form-control tabular" id="mgr-offer-price" type="number" min="0" step="50" required placeholder="15000">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-offer-capacity">عدد الأفراد</label>
+              <input class="form-control tabular" id="mgr-offer-capacity" type="number" min="1" max="5000" value="100" required>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="mgr-offer-chairs">عدد الكراسي</label>
+              <input class="form-control tabular" id="mgr-offer-chairs" type="number" min="0" max="5000" value="100" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-offer-photo-price">سعر التصوير (ج.م)</label>
+              <input class="form-control tabular" id="mgr-offer-photo-price" type="number" min="0" step="50" value="2000" required>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="mgr-offer-category">نوع المناسبة</label>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <select class="form-control" id="mgr-offer-category" style="flex:1;">
+                  <option value="مؤتمرات واجتماعات">مؤتمرات واجتماعات</option>
+                  <option value="كافيهات ولاونج">كافيهات ولاونج</option>
+                  <option value="إيفينتات وحفلات">إيفينتات وحفلات</option>
+                  <option value="عرض خاص">عرض خاص</option>
+                  <option value="زفاف">زفاف</option>
+                  <option value="خطوبة">خطوبة</option>
+                  <option value="تخرج">تخرج</option>
+                  <option value="عيد ميلاد / VIP">عيد ميلاد / VIP</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" id="mgr-add-category-btn" title="إضافة نوع مناسبة جديد">+ إضافة</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="mgr-edit-category-btn" title="تعديل نوع المناسبة المحدد">تعديل</button>
+              </div>
+              <div id="mgr-category-editor" class="hidden" style="display:flex; gap:6px; align-items:center; margin-top:8px;">
+                <input class="form-control" id="mgr-category-custom-input" type="text" placeholder="اكتب نوع المناسبة..." style="flex:1;">
+                <button type="button" class="btn btn-primary btn-sm" id="mgr-save-category-btn">حفظ</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="mgr-cancel-category-btn">إلغاء</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-offer-time">الفترة / الوقت</label>
+              <input class="form-control" id="mgr-offer-time" type="text" value="حسب الاتفاق" placeholder="مثال: مسائية (6:00 م - 11:00 م)">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="mgr-offer-description">تفاصيل الباقة (اختياري)</label>
+            <input class="form-control" id="mgr-offer-description" type="text" placeholder="مثال: تشمل الإضاءة والساوند سيستيم وتنسيق الورود">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="mgr-offer-image-file">رفع صورة للمكان من جهازك <span class="muted" id="mgr-offer-image-hint">(مطلوبة عند الإنشاء، واختيارية عند التعديل)</span></label>
+            <input class="form-control" id="mgr-offer-image-file" type="file" accept="image/*">
+            <div id="mgr-offer-image-preview-box" class="custom-venue-preview hidden" style="margin-top:8px;">
+              <img id="mgr-offer-image-preview" src="" alt="معاينة صورة المكان">
+            </div>
+          </div>
+
+          <div class="card-subtle row-between">
+            <span class="muted" style="font-size:0.86rem;">سيظهر هذا العرض مباشرة في قائمة الباقات للعملاء والموظفين.</span>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-secondary hidden" id="mgr-offer-cancel-edit-btn">إلغاء التعديل</button>
+              <button type="submit" class="btn btn-gold" id="mgr-offer-submit-btn">حفظ ونشر عرض الباقة</button>
+            </div>
+          </div>
+        </form>
+      </section>
+      </div>
+
+      <!-- Staff Management (Add Staff & Change Password) -->
+      <section class="split-grid" id="mgr-staff-management">
+        <div class="card stack-md">
+          <div>
+            <h2 class="card-title" style="margin:0;">إضافة موظف جديد</h2>
+            <p class="muted" style="margin:2px 0 0; font-size:0.88rem;">أنشئ حساباً جديداً لموظف ليتمكن من الدخول إلى بوابة الموظفين.</p>
+          </div>
+          <form id="mgr-add-staff-form" class="stack-sm">
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="new-staff-fullname">الاسم الكامل</label>
+                <input class="form-control" id="new-staff-fullname" type="text" required placeholder="مثال: كريم علي">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="new-staff-phone">رقم الهاتف</label>
+                <input class="form-control tabular" id="new-staff-phone" type="tel" placeholder="010xxxxxxxx">
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="new-staff-username">اسم المستخدم</label>
+                <input class="form-control" id="new-staff-username" type="text" required minlength="3" placeholder="staff_karim">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="new-staff-password">كلمة السر</label>
+                <input class="form-control" id="new-staff-password" type="password" required minlength="4" placeholder="****">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-gold">إضافة الموظف</button>
+          </form>
+        </div>
+
+        <div class="card stack-md">
+          <div>
+            <h2 class="card-title" style="margin:0;">الموظفون وتغيير كلمة السر</h2>
+            <p class="muted" style="margin:2px 0 0; font-size:0.88rem;">يمكنك تحديث كلمة السر لأي موظف في أي وقت.</p>
+          </div>
+          <div id="mgr-staff-list" class="stack-sm"></div>
+        </div>
+      </section>
+
+      <!-- Manager Email Center -->
+      <section class="card stack-md" id="mgr-email-section">
+        <div class="row-between">
+          <div>
+            <h2 class="card-title" style="margin:0;">إرسال بريد إلكتروني (Email)</h2>
+            <p class="muted" style="margin:2px 0 0; font-size:0.86rem;" id="mgr-email-smtp-note">أرسل رسالة لعميل مسجل بالموقع أو لأي بريد إلكتروني جديد.</p>
+          </div>
+        </div>
+        <div class="split-grid">
+          <form id="mgr-email-form" class="stack-sm">
+            <div class="choice-pills">
+              <label class="choice-pill"><input type="radio" name="mgrEmailTargetMode" value="registered" checked><span>اختر من المسجلين / المحفوظين</span></label>
+              <label class="choice-pill"><input type="radio" name="mgrEmailTargetMode" value="custom"><span>إيميل جديد</span></label>
+            </div>
+            <div id="mgr-email-reg-wrap" class="form-group">
+              <label class="form-label" for="mgr-email-registered">المستخدم المسجل</label>
+              <select class="form-control" id="mgr-email-registered"></select>
+            </div>
+            <div id="mgr-email-custom-wrap" class="form-group hidden">
+              <label class="form-label" for="mgr-email-custom">البريد الإلكتروني الجديد</label>
+              <input class="form-control" id="mgr-email-custom" type="email" placeholder="client@example.com">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-email-subject">عنوان الرسالة (Subject)</label>
+              <input class="form-control" id="mgr-email-subject" type="text" required placeholder="عرض سعر / تأكيد حجز Layalin">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-email-body">نص الرسالة</label>
+              <textarea class="form-control" id="mgr-email-body" rows="3" required placeholder="اكتب تفاصيل الرسالة..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">إرسال البريد الإلكتروني</button>
+          </form>
+          <div class="stack-sm">
+            <strong style="font-size:0.94rem;">سجل الإيميلات المرسلة</strong>
+            <div id="mgr-email-history" class="stack-sm"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Manager QR Camera Scanner -->
+      <section id="camera-view" class="split-grid">
+        <div class="card stack-md">
+          <div>
+            <h2 class="card-title">كاميرا فحص دخول المدعوين (QR)</h2>
+            <p class="muted" style="margin:0; font-size:0.9rem;">
+              افتح الكاميرا وامسح كود الـ QR الخاص بالضيف للتحقق من وجوده في قاعدة البيانات.
+            </p>
+          </div>
+
+          <div class="row-between">
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-primary" id="start-cam-btn">تشغيل الكاميرا</button>
+              <button type="button" class="btn btn-secondary hidden" id="stop-cam-btn">إيقاف الكاميرا</button>
+            </div>
+          </div>
+
+          <div class="scanner-stage">
+            <video id="cam-video" class="hidden" playsinline muted></video>
+            <div id="cam-placeholder" style="padding:20px; text-align:center;">
+              اضغط "تشغيل الكاميرا" لمسح كود الـ QR من ضيف الحفلة.
+            </div>
+          </div>
+          <canvas id="cam-canvas" class="hidden"></canvas>
+          <div id="cam-warning" class="alert alert-warning hidden"></div>
+
+          <div class="form-group">
+            <label class="form-label" for="qr-image-file">أو ارفع صورة كود QR للفحص</label>
+            <input class="form-control" id="qr-image-file" type="file" accept="image/*">
+          </div>
+
+          <form id="manual-verify-form" class="stack-sm">
+            <label class="form-label" for="manual-qr-input">أو أدخل كود الـ QR يدوياً للفحص</label>
+            <div style="display:flex; gap:8px;">
+              <input class="form-control token-code" id="manual-qr-input" type="text" placeholder="LAYALI-..." style="flex:1;">
+              <button type="submit" class="btn btn-gold">فحص الكود</button>
+            </div>
+          </form>
+        </div>
+
+        <aside class="card stack-md">
+          <h2 class="card-title">نتيجة الفحص من قاعدة البيانات</h2>
+          <div id="scan-verdict-container">
+            <div class="card-subtle muted">في انتظار مسح كود QR...</div>
+          </div>
+        </aside>
+      </section>
+      </div>
+
+      <!-- Half 2: Manager CRM & Staff Task Assignment (XLSX Sheet Style + Team Calendar) -->
+      <div id="mgr-half-crm" class="stack-md hidden">
+      <section class="card stack-md" id="mgr-crm-section">
+        <div class="crm-xlsx-banner">
+          <div>
+            <span class="badge badge-orange">CRM MANAGEMENT SHEET</span>
+            <h2 class="card-title" style="margin:6px 0 2px;">نظام الـ CRM وتوزيع المهام (Tasks) على الموظفين</h2>
+            <p class="muted" style="margin:0; font-size:0.88rem;">المدير يحدد المهام والمواعيد ويسندها للموظفين، وتظهر تلقائياً في جدول الـ CRM وتقويم العمليات القادمة عند الموظف.</p>
+          </div>
+          <div class="crm-meta-pills">
+            <span class="crm-meta-chip">DIRECT MANAGER: <strong id="mgr-crm-manager-name">الإدارة</strong></span>
+            <span class="crm-meta-chip">DATE: <strong class="tabular" id="mgr-crm-period">2026</strong></span>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="mgr-crm-kpis"></div>
+
+        <div class="split-grid">
+          <form id="mgr-crm-form" class="card-subtle stack-sm">
+            <input type="hidden" id="mgr-crm-edit-id" value="">
+            <div class="row-between">
+              <strong id="mgr-crm-form-title">إضافة عميل وإسناد مهمة لموظف</strong>
+              <button type="button" class="btn btn-secondary btn-sm hidden" id="mgr-crm-cancel-edit">إلغاء التعديل</button>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-customer">اسم العميل / الشركة</label>
+                <input class="form-control" id="mgr-crm-customer" type="text" required placeholder="مثال: شركة E& Egypt / د. أحمد...">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-phone">رقم الهاتف</label>
+                <input class="form-control tabular" id="mgr-crm-phone" type="text" placeholder="010xxxxxxxx">
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-staff">تعيين الموظف (Staff)</label>
+                <select class="form-control" id="mgr-crm-staff" required></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-area">المنطقة (Area)</label>
+                <select class="form-control" id="mgr-crm-area">
+                  <option value="Asyut">Asyut</option>
+                  <option value="Cairo">Cairo</option>
+                  <option value="Alexandria">Alexandria</option>
+                  <option value="Edfu">Edfu</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-workplace">المكان / القاعة / الكافيه</label>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <select class="form-control" id="mgr-crm-workplace" style="flex:1;"></select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="mgr-crm-add-venue-btn">+ إضافة</button>
+                </div>
+                <div id="mgr-crm-new-venue-box" class="hidden" style="display:flex; gap:6px; margin-top:6px;">
+                  <input class="form-control" id="mgr-crm-new-venue-input" type="text" placeholder="اكتب اسم المكان أو القاعة الجديدة..." style="flex:1;">
+                  <button type="button" class="btn btn-primary btn-sm" id="mgr-crm-save-venue-btn">حفظ</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="mgr-crm-cancel-venue-btn">إلغاء</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-category">التصنيف</label>
+                <select class="form-control" id="mgr-crm-category">
+                  <option value="Conferences">Conferences (مؤتمرات)</option>
+                  <option value="Cafes">Cafes (كافيهات)</option>
+                  <option value="Corporate Events">Corporate Events (شركات)</option>
+                  <option value="Weddings">Weddings (أفراح)</option>
+                  <option value="Parties">Parties (حفلات)</option>
+                  <option value="Other">Other (أخرى)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-next-move">المهمة / الخطوة القادمة (Next Move)</label>
+                <input class="form-control" id="mgr-crm-next-move" type="text" required placeholder="عرض باقة المؤتمرات + توقيع العقد">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-last-comment">آخر ملاحظة</label>
+                <input class="form-control" id="mgr-crm-last-comment" type="text" placeholder="تفاصيل المكالمة السابقة...">
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-date">تاريخ المهمة (للتقويم)</label>
+                <input class="form-control tabular" id="mgr-crm-date" type="date" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-time">التوقيت</label>
+                <select class="form-control tabular" id="mgr-crm-time">
+                  <option value="09:00 - 11:00">09:00 - 11:00 صباحاً</option>
+                  <option value="11:00 - 13:00" selected>11:00 - 13:00 ظهراً</option>
+                  <option value="13:00 - 15:00">13:00 - 15:00 عصراً</option>
+                  <option value="15:00 - 17:00">15:00 - 17:00 عصراً</option>
+                  <option value="17:00 - 19:00">17:00 - 19:00 مساءً</option>
+                  <option value="19:00 - 21:00">19:00 - 21:00 مساءً</option>
+                  <option value="21:00 - 23:00">21:00 - 23:00 ليلاً</option>
+                  <option value="نصف يوم صباحاً (9:00 ص - 2:00 م)">نصف يوم صباحاً (9:00 ص - 2:00 م)</option>
+                  <option value="نصف يوم مساءً (4:00 م - 9:00 م)">نصف يوم مساءً (4:00 م - 9:00 م)</option>
+                  <option value="يوم كامل (9:00 ص - 6:00 م)">يوم كامل (9:00 ص - 6:00 م)</option>
+                  <option value="__custom__">توقيت مخصص (من - إلى)...</option>
+                </select>
+                <div id="mgr-crm-custom-time-box" class="hidden" style="display:flex; gap:6px; align-items:center; margin-top:6px;">
+                  <input class="form-control tabular" id="mgr-crm-time-start" type="time" value="10:00" style="flex:1;">
+                  <span class="muted">إلى</span>
+                  <input class="form-control tabular" id="mgr-crm-time-end" type="time" value="12:00" style="flex:1;">
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-priority">الأولوية</label>
+                <select class="form-control" id="mgr-crm-priority">
+                  <option value="normal">عادية (Normal)</option>
+                  <option value="high">عالية (High)</option>
+                  <option value="urgent">عاجل (Urgent)</option>
+                  <option value="low">منخفضة (Low)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-status">الحالة</label>
+                <select class="form-control" id="mgr-crm-status">
+                  <option value="pending">مجدول / قيد الانتظار</option>
+                  <option value="in_progress">جاري التنفيذ</option>
+                  <option value="completed">تم التنفيذ</option>
+                  <option value="cancelled">ملغي</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-partner1">مرجع / تجهيز 1</label>
+                <input class="form-control" id="mgr-crm-partner1" type="text" placeholder="Sound System 2">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mgr-crm-partner2">مرجع / تجهيز 2</label>
+                <input class="form-control" id="mgr-crm-partner2" type="text" placeholder="Coffee Break 2">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="mgr-crm-week-num">جدول الأسابيع (Week 1-4 Grid)</label>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <select class="form-control" id="mgr-crm-week-num" style="flex:1; min-width:95px;">
+                  <option value="w1">Week 1</option>
+                  <option value="w2">Week 2</option>
+                  <option value="w3">Week 3</option>
+                  <option value="w4">Week 4</option>
+                </select>
+                <select class="form-control" id="mgr-crm-week-day" style="flex:1; min-width:85px;">
+                  <option value="S1">S (السبت)</option>
+                  <option value="S2">S (الأحد)</option>
+                  <option value="M">M (الإثنين)</option>
+                  <option value="T">T (الثلاثاء)</option>
+                  <option value="W">W (الأربعاء)</option>
+                  <option value="R">R (الخميس)</option>
+                  <option value="F">F (الجمعة)</option>
+                </select>
+                <select class="form-control" id="mgr-crm-week-color" style="flex:1; min-width:95px;">
+                  <option value="blue">أزرق (مجدول)</option>
+                  <option value="navy">كحلي (أساسي)</option>
+                  <option value="green">أخضر (تم)</option>
+                  <option value="red">أحمر (عاجل)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row-between" style="flex-wrap:wrap; gap:10px;">
+              <label class="choice-pill" style="flex:1; justify-content:center;">
+                <input type="checkbox" id="mgr-crm-approved" checked>
+                <span>معتمد من الإدارة</span>
+              </label>
+              <button type="submit" class="btn btn-primary" id="mgr-crm-submit-btn">حفظ وإسناد المهمة</button>
+            </div>
+          </form>
+
+          <div class="stack-sm">
+            <h3 style="margin:0; font-size:1.05rem;">تقويم العمليات المجدولة للفريق</h3>
+            <div id="mgr-crm-calendar"></div>
+          </div>
+        </div>
+
+        <div class="row-between" style="flex-wrap:wrap; gap:10px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select class="form-control" id="mgr-crm-filter-staff" style="width:auto; min-width:180px;">
+              <option value="">كل الموظفين (All Agents)</option>
+            </select>
+            <select class="form-control" id="mgr-crm-filter-status" style="width:auto; min-width:160px;">
+              <option value="">كل الحالات</option>
+              <option value="pending">مجدول / قيد الانتظار</option>
+              <option value="in_progress">جاري التنفيذ</option>
+              <option value="completed">تم التنفيذ</option>
+              <option value="cancelled">ملغي</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="mgr-crm-refresh-btn">تحديث الـ CRM</button>
+        </div>
+
+        <div id="mgr-crm-table-wrap"></div>
+        <div id="mgr-crm-pagination" class="pagination-footer hidden"></div>
+      </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <div class="footer-brand">
+        <img class="footer-logo" src="/images/layalin-logo.jpg" alt="LAYALIN">
+      </div>
+      <div class="footer-rights">&copy; All rights reserved by ASCS Company</div>
+    </div>
+  </footer>
+</body>
+</html>
