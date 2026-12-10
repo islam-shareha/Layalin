@@ -531,6 +531,7 @@
       const actionCell = isManager
         ? `
           <div style="display:flex; gap:4px; flex-wrap:nowrap;">
+            <a class="btn btn-primary btn-xs crm-pdf-btn" href="/api/crm/tasks/${t.id}/summary-pdf">PDF إنجليزي</a>
             <button type="button" class="btn btn-secondary btn-xs crm-edit-btn" data-task-id="${t.id}">تعديل</button>
             <button type="button" class="btn btn-danger btn-xs crm-delete-btn" data-task-id="${t.id}">حذف</button>
           </div>
@@ -595,6 +596,63 @@
         </table>
       </div>
     `;
+  }
+
+  function renderCrmTaskList({ tasks, isManager }) {
+    if (!tasks || tasks.length === 0) {
+      return `<div class="card-subtle muted crm-empty-state">مفيش مهام مطابقة. جرّب تغيّر البحث أو الفلاتر.</div>`;
+    }
+
+    return `<div class="crm-task-list">${tasks.map((t) => {
+      const weekEntries = Object.entries(t.week_schedule || {})
+        .filter(([, item]) => item && item.time)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => `<span class="crm-detail-chip">${escapeHtml(key.replace(/^w(\d+)_/, 'الأسبوع $1 · '))}: ${escapeHtml(item.time)}</span>`)
+        .join('');
+      const actions = isManager
+        ? `<a class="btn btn-secondary btn-sm crm-pdf-btn" href="/api/crm/tasks/${Number(t.id)}/summary-pdf">تقرير PDF</a>
+           <button type="button" class="btn btn-secondary btn-sm crm-edit-btn" data-task-id="${Number(t.id)}">تعديل</button>
+           <button type="button" class="btn btn-danger btn-sm crm-delete-btn" data-task-id="${Number(t.id)}">حذف</button>`
+        : `<button type="button" class="btn btn-primary btn-sm crm-staff-open-btn" data-task-id="${Number(t.id)}">تحديث المهمة</button>`;
+
+      return `<article class="crm-task-card" data-crm-id="${Number(t.id)}">
+        <div class="crm-task-main">
+          <div class="crm-task-heading">
+            <div class="crm-task-customer">
+              <span class="tabular token-code">${escapeHtml(t.customer_code || '')}</span>
+              <h3>${escapeHtml(t.customer_name || 'عميل بدون اسم')}</h3>
+              <div class="crm-task-contact">
+                ${t.contact_number ? `<a class="tabular" href="tel:${escapeHtml(t.contact_number)}">${escapeHtml(t.contact_number)}</a>` : '<span>لا يوجد رقم مسجل</span>'}
+                <span>${escapeHtml(t.area || '')}</span>
+                ${isManager ? `<span>المسؤول: ${escapeHtml(t.assigned_staff_name || 'غير محدد')}</span>` : ''}
+              </div>
+            </div>
+            <div class="crm-task-badges">${crmStatusBadge(t.status)}${crmPriorityBadge(t.priority)}</div>
+          </div>
+          <div class="crm-task-next">
+            <span>الخطوة القادمة</span>
+            <strong>${escapeHtml(t.next_move || 'لم تُحدد خطوة قادمة')}</strong>
+          </div>
+          <div class="crm-task-meta">
+            <span><strong>الموعد</strong> ${escapeHtml(t.scheduled_date || 'بدون موعد')}${t.scheduled_time ? ` · ${escapeHtml(t.scheduled_time)}` : ''}</span>
+            ${t.workplace ? `<span><strong>المكان</strong> ${escapeHtml(t.workplace)}</span>` : ''}
+            ${t.meetings_count ? `<span><strong>المقابلات</strong> ${Number(t.meetings_count)}</span>` : ''}
+          </div>
+          <details class="crm-task-details">
+            <summary>تفاصيل العميل والمتابعة</summary>
+            <div class="crm-task-detail-content">
+              <span class="crm-detail-chip">التصنيف: ${escapeHtml(t.category || 'غير مصنف')}</span>
+              <span class="crm-detail-chip">${t.approved_by_management ? 'معتمد من الإدارة' : 'بانتظار اعتماد الإدارة'}</span>
+              ${t.last_comment ? `<p><strong>آخر ملاحظة:</strong> ${escapeHtml(t.last_comment)}</p>` : ''}
+              ${t.partner_1 ? `<span class="crm-detail-chip">مرجع 1: ${escapeHtml(t.partner_1)}</span>` : ''}
+              ${t.partner_2 ? `<span class="crm-detail-chip">مرجع 2: ${escapeHtml(t.partner_2)}</span>` : ''}
+              ${weekEntries}
+            </div>
+          </details>
+          <div class="crm-task-actions">${actions}</div>
+        </div>
+      </article>`;
+    }).join('')}</div>`;
   }
 
   function renderOperationsCalendar({ containerId, tasks, currentMonthDate, onMonthChange, onSelectTask, onDayClick }) {
@@ -899,6 +957,7 @@
     crmStatusBadge,
     crmPriorityBadge,
     renderCrmXlsxTable,
+    renderCrmTaskList,
     renderOperationsCalendar
   };
 })(window);

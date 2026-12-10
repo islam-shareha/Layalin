@@ -346,10 +346,160 @@ async function buildOfferSummaryPdf(ev) {
   });
 }
 
+const CRM_STATUS_ENGLISH_MAP = {
+  pending: 'Pending / Scheduled',
+  in_progress: 'In Progress',
+  completed: 'Completed',
+  cancelled: 'Cancelled'
+};
+
+const CRM_PRIORITY_ENGLISH_MAP = {
+  low: 'Low',
+  normal: 'Normal',
+  high: 'High',
+  urgent: 'Urgent'
+};
+
+const CRM_WEEK_DAY_ENGLISH_MAP = {
+  S1: 'Sat',
+  S2: 'Sun',
+  M: 'Mon',
+  T: 'Tue',
+  W: 'Wed',
+  R: 'Thu',
+  F: 'Fri'
+};
+
+function translateCrmTimeToEnglish(rawTime) {
+  const clean = String(rawTime || '').trim();
+  if (!clean) return '-';
+  return clean
+    .replace(/نصف يوم صباحاً/g, 'Half Day Morning')
+    .replace(/نصف يوم مساءً/g, 'Half Day Evening')
+    .replace(/يوم كامل/g, 'Full Day')
+    .replace(/صباحاً/g, 'AM')
+    .replace(/ظهراً/g, 'PM')
+    .replace(/عصراً/g, 'PM')
+    .replace(/مساءً/g, 'PM')
+    .replace(/ليلاً/g, 'PM')
+    .replace(/\bص\b/g, 'AM')
+    .replace(/\bم\b/g, 'PM');
+}
+
+function formatCrmTaskEnglishData(task) {
+  const statusLabel = CRM_STATUS_ENGLISH_MAP[task.status] || String(task.status || 'Pending');
+  const priorityLabel = CRM_PRIORITY_ENGLISH_MAP[task.priority] || String(task.priority || 'Normal');
+  const approvalLabel = task.approved_by_management ? 'Approved' : 'Pending Approval';
+  const timeDisplay = task.scheduled_time ? translateCrmTimeToEnglish(task.scheduled_time) : '';
+  const dateDisplay = timeDisplay
+    ? `${task.scheduled_date || '-'} | ${timeDisplay}`
+    : String(task.scheduled_date || '-');
+
+  const rows = [
+    ['Customer / Company', task.customer_name || '-'],
+    ['Mobile Number', task.contact_number || '-'],
+    ['Area', task.area || '-'],
+    ['Venue / Workplace', task.workplace || '-'],
+    ['Category', task.category || '-'],
+    ['Sales Agent (Staff)', task.assigned_staff_name || 'Unassigned'],
+    ['Created By (Manager)', task.manager_name || 'Management'],
+    ['Scheduled Date & Time', dateDisplay],
+    ['Status & Priority', `${statusLabel} (${priorityLabel})`],
+    ['Management Approval', `${approvalLabel} | Meetings: ${Number(task.meetings_count || 0)}`]
+  ];
+
+  const details = [
+    `Next Move / Task: ${task.next_move || '-'}`
+  ];
+  if (task.last_comment) {
+    details.push(`Last Comment: ${task.last_comment}`);
+  }
+  if (task.partner_1) {
+    details.push(`Ref / Equipment 1: ${task.partner_1}`);
+  }
+  if (task.partner_2) {
+    details.push(`Ref / Equipment 2: ${task.partner_2}`);
+  }
+
+  const ws = task.week_schedule && typeof task.week_schedule === 'object' ? task.week_schedule : {};
+  const wsEntries = Object.entries(ws).sort(([a], [b]) => a.localeCompare(b));
+  for (const [key, val] of wsEntries) {
+    const match = /^w(\d+)_([SMTRWF][12]?)$/.exec(key);
+    if (!match || !val || !val.time) continue;
+    const weekNum = match[1];
+    const dayLabel = CRM_WEEK_DAY_ENGLISH_MAP[match[2]] || match[2];
+    details.push(`Week ${weekNum} (${dayLabel}): ${translateCrmTimeToEnglish(val.time)}`);
+  }
+
+  return {
+    title: 'Layalin — CRM Task Report',
+    subtitle: `CRM Code: ${task.customer_code || '-'}`,
+    rows,
+    details
+  };
+}
+
+async function buildCrmTaskSummaryPdf(task) {
+  const summary = formatCrmTaskEnglishData(task);
+
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margin: 40 });
+    const chunks = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const { regularFont, boldFont } = registerArabicFonts(doc);
+
+    doc.rect(24, 24, doc.page.width - 48, doc.page.height - 48).lineWidth(1.5).stroke('#F97316');
+    doc.rect(32, 32, doc.page.width - 64, 72).fill('#0B0912');
+    if (fs.existsSync(LAYALIN_LOGO_PATH)) {
+      doc.image(LAYALIN_LOGO_PATH, 44, 42, { width: 52, height: 52 });
+    }
+
+    doc.fillColor('#FFFFFF').font(boldFont).fontSize(19)
+      .text(summary.title, 40, 46, { align: 'center', width: doc.page.width - 80 });
+    doc.fillColor('#FDBA74').font(regularFont).fontSize(11)
+      .text(summary.subtitle, 40, 74, { align: 'center', width: doc.page.width - 80 });
+
+    let y = 120;
+    for (const [label, val] of summary.rows) {
+      doc.roundedRect(40, y, doc.page.width - 80, 30, 6).fill('#F8FAFC');
+      doc.fillColor('#C2410C').font(boldFont).fontSize(10)
+        .text(label, 54, y + 8, { align: 'left', width: 165 });
+      doc.fillColor('#0F172A').font(regularFont).fontSize(10)
+        .text(shapeArabicForPdf(val), 224, y + 8, { align: 'left', width: doc.page.width - 278 });
+      y += 35;
+    }
+
+    y += 10;
+    doc.fillColor('#C2410C').font(boldFont).fontSize(12)
+      .text('Task Details, Notes & Week Schedule:', 40, y, { align: 'left', width: doc.page.width - 80 });
+    y += 20;
+
+    const boxHeight = Math.max(120, doc.page.height - y - 82);
+    doc.roundedRect(40, y, doc.page.width - 80, boxHeight, 8).fill('#FFF7ED');
+    let lineY = y + 14;
+    for (const item of summary.details) {
+      if (lineY > y + boxHeight - 24) break;
+      doc.fillColor('#1E293B').font(regularFont).fontSize(10)
+        .text(`• ${shapeArabicForPdf(item)}`, 54, lineY, { align: 'left', width: doc.page.width - 108, lineGap: 3 });
+      lineY = doc.y + 5;
+    }
+
+    doc.fillColor('#64748B').font(regularFont).fontSize(9.5)
+      .text('Generated automatically by Layalin CRM Platform', 40, doc.page.height - 56, { align: 'center', width: doc.page.width - 80 });
+
+    doc.end();
+  });
+}
+
 module.exports = {
   buildGuestPassPdf,
   buildBookingSummaryPdf,
   buildOfferSummaryPdf,
+  buildCrmTaskSummaryPdf,
   formatBookingSummaryEnglishData,
+  formatCrmTaskEnglishData,
   shapeArabicForPdf
 };

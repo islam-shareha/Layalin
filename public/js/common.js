@@ -29,6 +29,8 @@
     const map = {
       pending_manager: { text: 'بانتظار موافقة المدير', cls: 'badge-review' },
       approved: { text: 'موافق عليه', cls: 'badge-approved' },
+      completed: { text: 'تم تنفيذها', cls: 'badge-approved' },
+      cancelled: { text: 'ملغي', cls: 'badge-rejected' },
       rejected: { text: 'مرفوض', cls: 'badge-rejected' }
     };
     const meta = map[status] || { text: status, cls: 'badge-staff' };

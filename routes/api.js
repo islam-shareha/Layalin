@@ -20,6 +20,7 @@ const { buildGuestPassPdf, buildBookingSummaryPdf, buildOfferSummaryPdf } = requ
 const { sendEmail, getSmtpConfig } = require('../services/mailer');
 const { getCloudinaryConfig, uploadImageToCloudinary } = require('../services/cloudinary');
 const { COOKIE_NAME, requireRole } = require('../middleware/auth');
+const crm = require('../services/crm');
 
 const router = express.Router();
 
@@ -422,7 +423,7 @@ router.post('/auth/login', async (req, res, next) => {
 
     const pool = getPool();
     const result = await pool.query(
-      `SELECT id, username, email, password_hash, full_name, phone, role
+      `SELECT id, username, email, password_hash, full_name, phone, role, is_active
        FROM users
        WHERE LOWER(email) = $1 OR LOWER(username) = $1
        LIMIT 1`,
@@ -436,6 +437,10 @@ router.post('/auth/login', async (req, res, next) => {
     const row = result.rows[0];
     if (!verifyPassword(cleanPass, row.password_hash)) {
       return res.status(401).json({ error: 'بيانات الدخول غير صحيحة.' });
+    }
+
+    if (row.is_active === false) {
+      return res.status(403).json({ error: 'هذا الحساب موقوف من الإدارة. تواصل مع القاعة لإعادة تفعيله.' });
     }
 
     if (expectedRole && row.role !== expectedRole) {
@@ -963,7 +968,7 @@ router.get('/manager/bookings', requireRole('manager'), async (req, res, next) =
     const where = [];
 
     if (statusFilter && statusFilter !== 'all') {
-      if (!['pending_manager', 'approved', 'rejected'].includes(statusFilter)) {
+      if (!['pending_manager', 'approved', 'rejected', 'completed', 'cancelled'].includes(statusFilter)) {
         return res.status(400).json({ error: 'حالة التصفية غير صالحة.' });
       }
       params.push(statusFilter);
@@ -996,10 +1001,20 @@ router.get('/manager/bookings', requireRole('manager'), async (req, res, next) =
               COALESCE(NULLIF(b.client_name, ''), u.full_name) AS customer_name, u.username AS customer_username, COALESCE(NULLIF(b.client_phone, ''), u.phone) AS customer_phone,
               COALESCE(e.title, 'حجز خاص') AS event_title,
               COALESCE(NULLIF(b.custom_venue, ''), e.venue_name, 'غير محدد') AS venue_name,
-              COALESCE(e.time_slot, 'حسب الاتفاق') AS time_slot
+              COALESCE(e.time_slot, 'حسب الاتفاق') AS time_slot,
+              b.customer_id, b.assigned_staff_id,
+              b.deposit_required::float8 AS deposit_required,
+              COALESCE(s.full_name, s.username) AS assigned_staff_name,
+              COALESCE(pay.paid, 0)::float8 AS paid_amount
        FROM bookings b
        JOIN users u ON u.id = b.user_id
        LEFT JOIN events e ON e.id = b.event_id
+       LEFT JOIN users s ON s.id = b.assigned_staff_id
+       LEFT JOIN (
+         SELECT booking_id, SUM(CASE WHEN kind = 'refund' THEN -amount ELSE amount END) AS paid
+           FROM payments
+          GROUP BY booking_id
+       ) pay ON pay.booking_id = b.id
        ${whereSql}
        ORDER BY _status_rank ASC, b.created_at DESC, b.id DESC
        LIMIT $${params.length}`,
@@ -1029,7 +1044,8 @@ router.get('/manager/bookings', requireRole('manager'), async (req, res, next) =
 
     const bookings = page.items.map(({ _status_rank, _cursor_ts, ...b }) => ({
       ...b,
-      passes_count: countsMap.get(String(b.id)) || 0
+      passes_count: countsMap.get(String(b.id)) || 0,
+      remaining_amount: Math.round(((Number(b.total_price) || 0) - (Number(b.paid_amount) || 0)) * 100) / 100
     }));
 
     let summary;
@@ -1039,7 +1055,10 @@ router.get('/manager/bookings', requireRole('manager'), async (req, res, next) =
                 COUNT(*) FILTER (WHERE status = 'pending_manager')::int AS pending_manager,
                 COUNT(*) FILTER (WHERE status = 'approved')::int AS approved,
                 COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected,
-                COALESCE(SUM(total_price) FILTER (WHERE status = 'approved'), 0)::float8 AS approved_revenue
+                COALESCE(SUM(total_price) FILTER (WHERE status = 'approved'), 0)::float8 AS approved_revenue,
+                (SELECT COALESCE(SUM(CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END), 0)::float8 FROM payments p) AS collected_revenue,
+                (SELECT COALESCE(SUM(b2.total_price), 0)::float8 FROM bookings b2 WHERE b2.status = 'approved')
+                  - (SELECT COALESCE(SUM(CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END), 0)::float8 FROM payments p) AS remaining_revenue
          FROM bookings`
       );
       summary = sumRes.rows[0];
@@ -1109,6 +1128,8 @@ router.post('/manager/bookings/:id/decision', requireRole('manager'), async (req
         'حجز جديد معتمد بانتظار إصدار الـ QR',
         `وافق المدير على الحجز (${booking.booking_code} — ${booking.party_title}). يرجى توليد تذاكر الـ QR بصيغة PDF للعميل.`
       );
+      // Tie the approved booking to a CRM customer record + task + reminders.
+      await crm.linkBooking(client, booking.id, { actorId: req.user.id });
     }
 
     await client.query('COMMIT');
@@ -1142,6 +1163,9 @@ router.post('/manager/bookings', requireRole('manager'), async (req, res, next) 
       'حجز جديد من المدير بانتظار إصدار الـ QR',
       `أضاف المدير حجزاً جديداً (${booking.booking_code} — ${booking.party_title}). يرجى توليد تذاكر الـ QR بصيغة PDF.`
     );
+
+    // Manager-created bookings are approved on the spot: create the CRM record.
+    await crm.linkBooking(client, booking.id, { actorId: req.user.id });
 
     await client.query('COMMIT');
     return res.status(201).json({ booking });
@@ -1241,7 +1265,7 @@ router.get('/staff/bookings', requireRole('staff', 'manager'), async (req, res, 
     const where = [];
 
     if (statusFilter && statusFilter !== 'all') {
-      if (!['pending_manager', 'approved', 'rejected'].includes(statusFilter)) {
+      if (!['pending_manager', 'approved', 'rejected', 'completed', 'cancelled'].includes(statusFilter)) {
         return res.status(400).json({ error: 'حالة التصفية غير صالحة.' });
       }
       params.push(statusFilter);
@@ -1275,10 +1299,20 @@ router.get('/staff/bookings', requireRole('staff', 'manager'), async (req, res, 
               COALESCE(NULLIF(b.client_name, ''), u.full_name) AS customer_name, COALESCE(NULLIF(b.client_phone, ''), u.phone) AS customer_phone,
               COALESCE(e.title, 'حجز خاص') AS event_title,
               COALESCE(NULLIF(b.custom_venue, ''), e.venue_name, 'غير محدد') AS venue_name,
-              COALESCE(e.time_slot, 'حسب الاتفاق') AS time_slot
+              COALESCE(e.time_slot, 'حسب الاتفاق') AS time_slot,
+              b.customer_id, b.assigned_staff_id,
+              b.deposit_required::float8 AS deposit_required,
+              COALESCE(s.full_name, s.username) AS assigned_staff_name,
+              COALESCE(pay.paid, 0)::float8 AS paid_amount
        FROM bookings b
        JOIN users u ON u.id = b.user_id
        LEFT JOIN events e ON e.id = b.event_id
+       LEFT JOIN users s ON s.id = b.assigned_staff_id
+       LEFT JOIN (
+         SELECT booking_id, SUM(CASE WHEN kind = 'refund' THEN -amount ELSE amount END) AS paid
+           FROM payments
+          GROUP BY booking_id
+       ) pay ON pay.booking_id = b.id
        ${whereSql}
        ORDER BY _status_rank ASC, ${sortTsExpr} DESC, b.id DESC
        LIMIT $${params.length}`,
@@ -1314,7 +1348,8 @@ router.get('/staff/bookings', requireRole('staff', 'manager'), async (req, res, 
 
     const bookings = page.items.map(({ _status_rank, _cursor_ts, ...b }) => ({
       ...b,
-      passes: passesByBooking.get(b.id) || []
+      passes: passesByBooking.get(b.id) || [],
+      remaining_amount: Math.round(((Number(b.total_price) || 0) - (Number(b.paid_amount) || 0)) * 100) / 100
     }));
 
     return res.json({ bookings, pagination: page.pagination });
@@ -1407,6 +1442,10 @@ router.post('/staff/bookings/:id/decision', requireRole('staff', 'manager'), asy
       decision === 'approved' ? 'قام الموظف بقبول حجز' : 'قام الموظف برفض حجز',
       `${decision === 'approved' ? 'وافق' : 'رفض'} الموظف (${req.user.full_name}) على الحجز (${booking.booking_code} — ${booking.party_title}).`
     );
+
+    if (decision === 'approved') {
+      await crm.linkBooking(client, booking.id, { actorId: req.user.id });
+    }
 
     await client.query('COMMIT');
     return res.json({ booking });
@@ -1683,7 +1722,7 @@ const CRM_SELECT_COLS = `
   COALESCE(m.full_name, m.username, 'الإدارة') AS manager_name,
   t.approved_by_management, t.meetings_count, t.status, t.priority,
   to_char(t.scheduled_date, 'YYYY-MM-DD') AS scheduled_date,
-  t.scheduled_time, t.week_schedule, t.created_at, t.updated_at
+  t.scheduled_time, t.week_schedule, t.customer_id, t.booking_id, t.created_at, t.updated_at
 `;
 
 router.get('/crm/tasks', requireRole('manager', 'staff'), async (req, res, next) => {

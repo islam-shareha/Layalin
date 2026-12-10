@@ -17,7 +17,7 @@ async function attachUser(req, _res, next) {
       `SELECT u.id, u.username, u.email, u.full_name, u.phone, u.role
        FROM sessions s
        JOIN users u ON u.id = s.user_id
-       WHERE s.token = $1 AND s.expires_at > now()`,
+       WHERE s.token = $1 AND s.expires_at > now() AND u.is_active = true`,
       [token]
     );
 

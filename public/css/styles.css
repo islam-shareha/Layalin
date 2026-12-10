@@ -1884,6 +1884,97 @@ body {
   font-weight: 700;
 }
 
+.crm-form-disclosure {
+  min-width: 0;
+}
+
+.crm-form-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 11px 14px;
+  border: 1px solid var(--ly-border);
+  border-radius: 12px;
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  color: var(--text-primary, inherit);
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+
+.crm-form-summary::-webkit-details-marker { display: none; }
+.crm-form-summary-icon {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  color: #fff;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.crm-form-disclosure[open] .crm-form-summary { margin-bottom: 10px; }
+.crm-form-disclosure[open] .crm-form-summary-icon { transform: rotate(45deg); }
+
+.crm-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.crm-search-input { flex: 1 1 250px; min-width: 200px; }
+.crm-filter-bar select { flex: 0 1 190px; min-width: 150px; }
+
+.crm-task-list { display: grid; gap: 10px; }
+.crm-task-card {
+  padding: 15px 16px;
+  border: 1px solid var(--ly-border);
+  border-inline-start: 3px solid var(--accent-primary);
+  border-radius: 12px;
+  background: var(--surface-1, rgba(255, 255, 255, 0.025));
+}
+.crm-task-main { display: grid; gap: 11px; }
+.crm-task-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.crm-task-customer { min-width: 0; }
+.crm-task-customer h3 { margin: 3px 0 5px; font-size: 1.04rem; overflow-wrap: anywhere; }
+.crm-task-contact, .crm-task-meta, .crm-task-badges, .crm-task-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px 12px;
+  flex-wrap: wrap;
+}
+.crm-task-contact, .crm-task-meta { color: var(--text-muted, #a5a5b5); font-size: 0.82rem; }
+.crm-task-contact a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.crm-task-badges { justify-content: flex-end; flex-shrink: 0; }
+.crm-task-next {
+  display: grid;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(249, 115, 22, 0.08);
+}
+.crm-task-next > span { color: var(--text-muted, #a5a5b5); font-size: 0.75rem; }
+.crm-task-next strong { overflow-wrap: anywhere; }
+.crm-task-meta strong { color: var(--text-primary, inherit); }
+.crm-task-details { border-top: 1px solid var(--ly-border); padding-top: 8px; }
+.crm-task-details summary { width: fit-content; color: var(--accent-primary); font-size: 0.83rem; cursor: pointer; }
+.crm-task-detail-content { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding-top: 9px; }
+.crm-task-detail-content p { flex-basis: 100%; margin: 0; font-size: 0.86rem; overflow-wrap: anywhere; }
+.crm-detail-chip { padding: 4px 8px; border-radius: 7px; background: rgba(148, 163, 184, 0.1); color: var(--text-muted, #a5a5b5); font-size: 0.77rem; }
+.crm-task-actions { padding-top: 2px; }
+.crm-empty-state { padding: 18px; text-align: center; }
+
+@media (max-width: 640px) {
+  .crm-task-card { padding: 12px; }
+  .crm-task-heading { display: grid; }
+  .crm-task-badges { justify-content: flex-start; }
+  .crm-task-actions > .btn, .crm-task-actions > a { flex: 1 1 auto; text-align: center; }
+  .crm-filter-bar > .form-control { flex: 1 1 100%; min-width: 0; }
+  .crm-form-summary { align-items: flex-start; }
+}
+
 .crm-day-cell {
   min-width: 44px;
   text-align: center;

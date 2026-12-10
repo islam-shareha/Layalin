@@ -282,10 +282,39 @@
           <div><strong>الباقة / القاعة:</strong> ${escapeHtml(b.event_title)} — ${escapeHtml(b.venue_name)}</div>
           <div class="tabular"><strong>الموعد والعدد:</strong> ${escapeHtml(b.requested_date)} · ${b.guest_count} ضيف</div>
           <div class="tabular"><strong>السعر:</strong> ${formatCurrency(b.total_price)}</div>
+          <div class="tabular"><strong>المدفوع:</strong> <span style="color:var(--status-approved);">${formatCurrency(b.paid_amount || 0)}</span></div>
+          <div class="tabular"><strong>المتبقي:</strong> <span style="color:var(--accent-primary);">${formatCurrency(b.remaining_amount || 0)}</span></div>
           <div class="tabular"><strong>تذاكر QR صادرة:</strong> ${b.passes_count}</div>
+          <div><strong>الموظف المسؤول:</strong> ${escapeHtml(b.assigned_staff_name || 'غير محدد')}</div>
         </div>
 
         ${b.customer_notes ? `<div class="muted" style="font-size:0.88rem;"><strong>ملاحظات العميل:</strong> ${escapeHtml(b.customer_notes)}</div>` : ''}
+
+        <details class="card-subtle">
+          <summary style="cursor:pointer; font-weight:600;">التحصيل وإسناد الموظف</summary>
+          <div class="stack-sm" style="margin-top:10px;">
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="pay-amount-${b.id}">قيمة الدفعة</label>
+                <input class="form-control tabular" id="pay-amount-${b.id}" type="number" min="1" step="0.01" placeholder="8000">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pay-kind-${b.id}">النوع</label>
+                <select class="form-control" id="pay-kind-${b.id}">${paymentKindOptions('deposit')}</select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pay-method-${b.id}">طريقة الدفع</label>
+                <select class="form-control" id="pay-method-${b.id}">${paymentMethodOptions('cash')}</select>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="btn btn-primary btn-sm pay-btn" data-id="${b.id}">تسجيل الدفعة</button>
+              <select class="form-control" id="assign-staff-${b.id}" style="width:auto; min-width:180px;">${staffOptions(b.assigned_staff_id)}</select>
+              <button type="button" class="btn btn-secondary btn-sm assign-btn" data-id="${b.id}">إسناد الموظف</button>
+              ${b.customer_id ? `<button type="button" class="btn btn-secondary btn-sm open-customer-btn" data-customer-id="${b.customer_id}">ملف العميل</button>` : ''}
+            </div>
+          </div>
+        </details>
 
         <div class="form-group">
           <label class="form-label" for="note-${b.id}">ملاحظة المدير (تُرسل للعميل ومطلوبة عند الرفض)</label>
@@ -320,6 +349,48 @@
           showToast(err.message, 'error');
         }
       });
+    });
+
+    listEl.querySelectorAll('.pay-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-id'));
+        const amount = Number(document.getElementById(`pay-amount-${id}`).value);
+        if (!amount || amount <= 0) return showToast('اكتب قيمة الدفعة أولاً.', 'error');
+        try {
+          const result = await api(`/api/bookings/${id}/payments`, {
+            method: 'POST',
+            body: {
+              amount,
+              kind: document.getElementById(`pay-kind-${id}`).value,
+              method: document.getElementById(`pay-method-${id}`).value
+            }
+          });
+          const balance = (result && result.balance) || {};
+          showToast(`تم تسجيل الدفعة. المتبقي: ${formatCurrency(balance.remaining || 0)}`, 'success');
+          await Promise.all([loadBookings({ append: false }), loadReminders(), loadCustomers()]);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    });
+
+    listEl.querySelectorAll('.assign-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-id'));
+        const staffId = Number(document.getElementById(`assign-staff-${id}`).value);
+        if (!staffId) return showToast('اختر الموظف أولاً.', 'error');
+        try {
+          await api(`/api/manager/bookings/${id}/assign-staff`, { method: 'POST', body: { staffId } });
+          showToast('تم إسناد الحجز للموظف وإشعاره.', 'success');
+          await Promise.all([loadBookings({ append: false }), loadCrmTasks({ append: false })]);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    });
+
+    listEl.querySelectorAll('.open-customer-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openCustomer(Number(btn.getAttribute('data-customer-id'))));
     });
 
     if (renderLoadMoreControl) {
@@ -604,9 +675,534 @@
       }
       crmLoading = false;
       renderCrmWorkspace();
+      if (!append) renderBookings();
     } catch (_err) {
       if (reqSeq !== crmRequestSeq) return;
       crmLoading = false;
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // CRM hub: reminders, customer files, deposits and balances
+  // ---------------------------------------------------------------------
+  let mgrReminders = { due: [], upcoming: [], counts: { due: 0, upcoming: 0 } };
+  let mgrCustomers = [];
+  let mgrCustomersHasMore = false;
+  let mgrActiveCustomerId = null;
+
+  const REMINDER_KIND_LABEL = {
+    pre_event: 'قبل الحفلة بيوم',
+    post_event: 'متابعة بعد الحفلة',
+    deposit_due: 'تحصيل العربون',
+    follow_up: 'متابعة CRM'
+  };
+  const PAYMENT_KIND_LABEL = { deposit: 'عربون', installment: 'قسط', final: 'دفعة أخيرة', refund: 'استرداد' };
+  const PAYMENT_METHOD_LABEL = {
+    cash: 'كاش', instapay: 'إنستا باي', vodafone_cash: 'فودافون كاش',
+    bank_transfer: 'تحويل بنكي', card: 'كارت', other: 'أخرى'
+  };
+
+  function paymentKindOptions(selected) {
+    return Object.entries(PAYMENT_KIND_LABEL)
+      .map(([value, label]) => `<option value="${value}" ${value === (selected || 'deposit') ? 'selected' : ''}>${label}</option>`)
+      .join('');
+  }
+
+  function paymentMethodOptions(selected) {
+    return Object.entries(PAYMENT_METHOD_LABEL)
+      .map(([value, label]) => `<option value="${value}" ${value === (selected || 'cash') ? 'selected' : ''}>${label}</option>`)
+      .join('');
+  }
+
+  function reminderCard(r) {
+    const overdue = new Date(r.due_at).getTime() <= Date.now();
+    return `
+      <article class="card-subtle stack-sm" data-reminder-id="${r.id}" style="border-inline-start:3px solid ${overdue ? 'var(--status-rejected)' : 'var(--accent-primary)'};">
+        <div class="row-between">
+          <div>
+            <span class="badge badge-staff">${escapeHtml(REMINDER_KIND_LABEL[r.kind] || r.kind)}</span>
+            <strong style="margin-inline-start:8px;">${escapeHtml(r.title)}</strong>
+          </div>
+          <span class="muted tabular" style="font-size:0.82rem;">${formatDateTime(r.due_at)}</span>
+        </div>
+        <div class="muted" style="font-size:0.88rem;">${escapeHtml(r.body || '')}</div>
+        <div class="row-between">
+          <span class="muted tabular" style="font-size:0.82rem;">${escapeHtml(r.customer_phone || '')}${r.assigned_staff_name ? ` · ${escapeHtml(r.assigned_staff_name)}` : ''}</span>
+          <div style="display:flex; gap:6px;">
+            ${r.customer_id ? `<button type="button" class="btn btn-secondary btn-xs reminder-open-btn" data-customer-id="${r.customer_id}">ملف العميل</button>` : ''}
+            <button type="button" class="btn btn-primary btn-xs reminder-done-btn" data-reminder-id="${r.id}">تم</button>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  function bindReminderButtons(scope) {
+    scope.querySelectorAll('.reminder-done-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await api(`/api/crm/reminders/${btn.getAttribute('data-reminder-id')}`, { method: 'PATCH', body: { status: 'done' } });
+          showToast('تم إغلاق التنبيه.', 'success');
+          await loadReminders();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    });
+    scope.querySelectorAll('.reminder-open-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openCustomer(Number(btn.getAttribute('data-customer-id'))));
+    });
+  }
+
+  async function loadReminders() {
+    try {
+      const data = await api('/api/crm/reminders');
+      mgrReminders = {
+        due: data.due || [],
+        upcoming: data.upcoming || [],
+        counts: data.counts || { due: 0, upcoming: 0 }
+      };
+      renderReminders();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  function renderReminders() {
+    const summaryEl = document.getElementById('mgr-reminders-summary');
+    if (summaryEl) {
+      summaryEl.innerHTML = `
+        <span class="crm-meta-chip">مستحق الآن: <strong class="tabular">${mgrReminders.counts.due || 0}</strong></span>
+        <span class="crm-meta-chip">قادم: <strong class="tabular">${mgrReminders.counts.upcoming || 0}</strong></span>`;
+    }
+    const dueEl = document.getElementById('mgr-reminders-due');
+    if (dueEl) {
+      dueEl.innerHTML = mgrReminders.due.length
+        ? mgrReminders.due.map(reminderCard).join('')
+        : '<div class="card-subtle muted">لا توجد تنبيهات مستحقة الآن.</div>';
+      bindReminderButtons(dueEl);
+    }
+    const upEl = document.getElementById('mgr-reminders-upcoming');
+    if (upEl) {
+      upEl.innerHTML = mgrReminders.upcoming.length
+        ? mgrReminders.upcoming.map(reminderCard).join('')
+        : '<div class="card-subtle muted">لا توجد تنبيهات قادمة.</div>';
+      bindReminderButtons(upEl);
+    }
+  }
+
+  async function loadCustomers(query) {
+    try {
+      const q = query === undefined
+        ? (document.getElementById('mgr-customer-search')?.value || '')
+        : query;
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      params.set('limit', '20');
+      const data = await api(`/api/crm/customers?${params.toString()}`);
+      mgrCustomers = data.customers || [];
+      mgrCustomersHasMore = Boolean(data.pagination && data.pagination.hasMore);
+      renderCustomerList();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  function renderCustomerList() {
+    const el = document.getElementById('mgr-customer-list');
+    if (!el) return;
+    if (!mgrCustomers.length) {
+      el.innerHTML = '<div class="card-subtle muted">لا يوجد عملاء مطابقون. يُضاف العميل تلقائياً عند اعتماد حجز.</div>';
+      return;
+    }
+    el.innerHTML = `
+      <div class="crm-sheet-scroll">
+        <table class="crm-xlsx-table">
+          <thead>
+            <tr>
+              <th>العميل</th>
+              <th>الموبايل</th>
+              <th>المنطقة</th>
+              <th>الحجوزات</th>
+              <th>إجمالي التعاقدات</th>
+              <th>المحصّل</th>
+              <th>المتبقي</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${mgrCustomers.map((c) => `
+              <tr>
+                <td class="crm-sticky-name"><strong>${escapeHtml(c.full_name)}</strong></td>
+                <td class="tabular">${escapeHtml(c.phone_raw || c.phone || '-')}</td>
+                <td>${escapeHtml(c.area || '-')}</td>
+                <td class="tabular" style="text-align:center;">${c.bookings_count}</td>
+                <td class="tabular">${formatCurrency(c.total_value)}</td>
+                <td class="tabular" style="color:var(--status-approved);">${formatCurrency(c.paid_value)}</td>
+                <td class="tabular" style="color:var(--accent-primary);">${formatCurrency(c.remaining_value)}</td>
+                <td><button type="button" class="btn btn-secondary btn-xs customer-open-btn" data-customer-id="${c.id}">ملف العميل</button></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${mgrCustomersHasMore ? '<div class="muted" style="font-size:0.82rem; margin-top:6px;">تظهر أحدث 20 عميلاً. استخدم البحث للوصول لعميل أقدم.</div>' : ''}
+    `;
+    el.querySelectorAll('.customer-open-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openCustomer(Number(btn.getAttribute('data-customer-id'))));
+    });
+  }
+
+  function renderCustomerPanel(data) {
+    const c = data.customer;
+    const totals = data.totals || { bookings: 0, total_value: 0, paid: 0, remaining: 0 };
+    const bookingOptions = (data.bookings || [])
+      .map((b) => `<option value="${b.id}">${escapeHtml(b.booking_code)} — ${escapeHtml(b.party_title)} (متبقي ${formatCurrency(b.remaining)})</option>`)
+      .join('');
+    const bookingsRows = (data.bookings || []).map((b) => `
+      <tr>
+        <td class="tabular">${escapeHtml(b.booking_code)}</td>
+        <td>${escapeHtml(b.party_title)}</td>
+        <td class="tabular">${escapeHtml(b.requested_date || '-')}</td>
+        <td>${statusBadge(b.status)}</td>
+        <td class="tabular">${formatCurrency(b.total_price)}</td>
+        <td class="tabular" style="color:var(--status-approved);">${formatCurrency(b.paid)}</td>
+        <td class="tabular" style="color:var(--accent-primary);">${formatCurrency(b.remaining)}</td>
+        <td>${escapeHtml(b.assigned_staff_name || 'غير محدد')}</td>
+      </tr>`).join('');
+    const paymentsRows = (data.payments || []).map((p) => `
+      <tr>
+        <td class="tabular">${formatDateTime(p.paid_at)}</td>
+        <td>${escapeHtml(PAYMENT_KIND_LABEL[p.kind] || p.kind)}</td>
+        <td class="tabular">${formatCurrency(p.amount)}</td>
+        <td>${escapeHtml(PAYMENT_METHOD_LABEL[p.method] || p.method)}</td>
+        <td>${escapeHtml(p.reference || '-')}</td>
+        <td>${escapeHtml(p.recorded_by_name || '-')}</td>
+      </tr>`).join('');
+    const interactionsList = (data.interactions || []).map((i) => `
+      <li class="card-subtle stack-sm" style="margin-bottom:8px; list-style:none;">
+        <div class="row-between">
+          <strong>${escapeHtml(i.summary)}</strong>
+          <span class="muted tabular" style="font-size:0.8rem;">${formatDateTime(i.occurred_at)}</span>
+        </div>
+        ${i.outcome ? `<div class="muted" style="font-size:0.86rem;">النتيجة: ${escapeHtml(i.outcome)}</div>` : ''}
+        ${i.next_action ? `<div class="muted" style="font-size:0.86rem;">الخطوة القادمة: ${escapeHtml(i.next_action)}${i.next_action_date ? ` (${escapeHtml(i.next_action_date)})` : ''}</div>` : ''}
+        <div class="muted" style="font-size:0.78rem;">${escapeHtml(i.created_by_name || '')}</div>
+      </li>`).join('');
+
+    return `
+      <section class="card-subtle stack-md" id="mgr-customer-file">
+        <div class="row-between" style="flex-wrap:wrap; gap:10px;">
+          <div>
+            <h3 style="margin:0 0 4px;">${escapeHtml(c.full_name)}</h3>
+            <div class="crm-meta-pills">
+              <span class="crm-meta-chip">MOBILE: <strong class="tabular">${escapeHtml(c.phone_raw || c.phone || '-')}</strong></span>
+              <span class="crm-meta-chip">AREA: <strong>${escapeHtml(c.area || '-')}</strong></span>
+              ${c.workplace ? `<span class="crm-meta-chip">VENUE: <strong>${escapeHtml(c.workplace)}</strong></span>` : ''}
+            </div>
+          </div>
+          <div class="crm-meta-pills">
+            <span class="crm-meta-chip">حجوزات: <strong class="tabular">${totals.bookings}</strong></span>
+            <span class="crm-meta-chip">تعاقدات: <strong class="tabular">${formatCurrency(totals.total_value)}</strong></span>
+            <span class="crm-meta-chip">محصّل: <strong class="tabular">${formatCurrency(totals.paid)}</strong></span>
+            <span class="crm-meta-chip">متبقي: <strong class="tabular">${formatCurrency(totals.remaining)}</strong></span>
+          </div>
+        </div>
+
+        <div class="crm-sheet-scroll">
+          <table class="crm-xlsx-table">
+            <thead>
+              <tr><th>الكود</th><th>الحفلة</th><th>التاريخ</th><th>الحالة</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الموظف</th></tr>
+            </thead>
+            <tbody>${bookingsRows || '<tr><td colspan="8" class="muted">لا توجد حجوزات لهذا العميل.</td></tr>'}</tbody>
+          </table>
+        </div>
+
+        <div class="form-grid">
+          <form class="card-subtle stack-sm" id="mgr-customer-payment-form">
+            <strong>تسجيل دفعة</strong>
+            <div class="form-group">
+              <label class="form-label" for="mgr-pay-booking">الحجز</label>
+              <select class="form-control" id="mgr-pay-booking">${bookingOptions || '<option value="">لا يوجد حجز</option>'}</select>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mgr-pay-amount">المبلغ</label>
+                <input class="form-control tabular" id="mgr-pay-amount" type="number" min="1" step="0.01" required placeholder="8000">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mgr-pay-kind">النوع</label>
+                <select class="form-control" id="mgr-pay-kind">${paymentKindOptions('deposit')}</select>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mgr-pay-method">طريقة الدفع</label>
+                <select class="form-control" id="mgr-pay-method">${paymentMethodOptions('cash')}</select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mgr-pay-reference">مرجع / إيصال</label>
+                <input class="form-control" id="mgr-pay-reference" type="text" placeholder="رقم الإيصال أو التحويل">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">تسجيل الدفعة</button>
+          </form>
+
+          <form class="card-subtle stack-sm" id="mgr-customer-interaction-form">
+            <strong>تسجيل متابعة</strong>
+            <div class="form-group">
+              <label class="form-label" for="mgr-interaction-kind">النوع</label>
+              <select class="form-control" id="mgr-interaction-kind">
+                <option value="call">مكالمة</option>
+                <option value="meeting">مقابلة</option>
+                <option value="whatsapp">واتساب</option>
+                <option value="email">إيميل</option>
+                <option value="note">ملاحظة</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-interaction-summary">الملخص</label>
+              <input class="form-control" id="mgr-interaction-summary" type="text" required placeholder="اتصلت بالعميل بخصوص العربون...">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-interaction-outcome">النتيجة</label>
+              <input class="form-control" id="mgr-interaction-outcome" type="text" placeholder="موافق / يريد تعديل الباقة...">
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mgr-interaction-next">الخطوة القادمة</label>
+                <input class="form-control" id="mgr-interaction-next" type="text" placeholder="إرسال العقد">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mgr-interaction-date">تاريخها</label>
+                <input class="form-control tabular" id="mgr-interaction-date" type="date">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">حفظ المتابعة</button>
+          </form>
+        </div>
+
+        <div class="stack-sm">
+          <strong>سجل المدفوعات</strong>
+          <div class="crm-sheet-scroll">
+            <table class="crm-xlsx-table">
+              <thead><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>الطريقة</th><th>المرجع</th><th>سجّلها</th></tr></thead>
+              <tbody>${paymentsRows || '<tr><td colspan="6" class="muted">لا توجد مدفوعات مسجلة.</td></tr>'}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="stack-sm">
+          <strong>سجل المتابعات</strong>
+          <ul style="padding:0; margin:0;">${interactionsList || '<li class="muted">لا توجد متابعات مسجلة.</li>'}</ul>
+        </div>
+      </section>
+    `;
+  }
+
+  function bindCustomerPanel() {
+    const payForm = document.getElementById('mgr-customer-payment-form');
+    if (payForm) {
+      payForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const bookingId = Number(document.getElementById('mgr-pay-booking').value);
+        const amount = Number(document.getElementById('mgr-pay-amount').value);
+        if (!bookingId) return showToast('اختر الحجز أولاً.', 'error');
+        try {
+          await api(`/api/bookings/${bookingId}/payments`, {
+            method: 'POST',
+            body: {
+              amount,
+              kind: document.getElementById('mgr-pay-kind').value,
+              method: document.getElementById('mgr-pay-method').value,
+              reference: document.getElementById('mgr-pay-reference').value.trim()
+            }
+          });
+          showToast('تم تسجيل الدفعة وتحديث المتبقي.', 'success');
+          await Promise.all([loadBookings({ append: false }), loadCustomers(), loadReminders()]);
+          if (mgrActiveCustomerId) await openCustomer(mgrActiveCustomerId);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    const interForm = document.getElementById('mgr-customer-interaction-form');
+    if (interForm) {
+      interForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api(`/api/crm/customers/${mgrActiveCustomerId}/interactions`, {
+            method: 'POST',
+            body: {
+              kind: document.getElementById('mgr-interaction-kind').value,
+              summary: document.getElementById('mgr-interaction-summary').value.trim(),
+              outcome: document.getElementById('mgr-interaction-outcome').value.trim(),
+              nextAction: document.getElementById('mgr-interaction-next').value.trim(),
+              nextActionDate: document.getElementById('mgr-interaction-date').value || null
+            }
+          });
+          showToast('تم حفظ المتابعة.', 'success');
+          await openCustomer(mgrActiveCustomerId);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Customer accounts: create, deactivate, delete (manager only)
+  // ---------------------------------------------------------------------
+  let mgrAccounts = [];
+  let mgrAccountsSummary = { total: 0, active: 0, inactive: 0 };
+
+  async function loadAccounts(query) {
+    const el = document.getElementById('mgr-accounts-list');
+    try {
+      const q = query === undefined ? (document.getElementById('mgr-account-search')?.value || '') : query;
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      const data = await api(`/api/manager/customers${q ? `?${params.toString()}` : ''}`);
+      mgrAccounts = data.customers || [];
+      mgrAccountsSummary = data.summary || mgrAccountsSummary;
+      renderAccounts();
+    } catch (err) {
+      if (el) el.innerHTML = `<div class="card-subtle muted">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderAccounts() {
+    const summaryEl = document.getElementById('mgr-accounts-summary');
+    if (summaryEl) {
+      summaryEl.innerHTML = `
+        <span class="crm-meta-chip">إجمالي الحسابات: <strong class="tabular">${mgrAccountsSummary.total || 0}</strong></span>
+        <span class="crm-meta-chip">نشطة: <strong class="tabular">${mgrAccountsSummary.active || 0}</strong></span>
+        <span class="crm-meta-chip">موقوفة: <strong class="tabular">${mgrAccountsSummary.inactive || 0}</strong></span>`;
+    }
+
+    const el = document.getElementById('mgr-accounts-list');
+    if (!el) return;
+    if (!mgrAccounts.length) {
+      el.innerHTML = '<div class="card-subtle muted">لا توجد حسابات عملاء مطابقة.</div>';
+      return;
+    }
+
+    el.innerHTML = `
+      <div class="crm-sheet-scroll">
+        <table class="crm-xlsx-table">
+          <thead>
+            <tr>
+              <th>العميل</th>
+              <th>البريد الإلكتروني</th>
+              <th>الموبايل</th>
+              <th>الحجوزات</th>
+              <th>تذاكر QR</th>
+              <th>الحالة</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${mgrAccounts.map((a) => `
+              <tr data-account-id="${a.id}">
+                <td class="crm-sticky-name"><strong>${escapeHtml(a.full_name)}</strong></td>
+                <td class="tabular">${escapeHtml(a.email || a.username || '-')}</td>
+                <td class="tabular">${escapeHtml(a.phone || '-')}</td>
+                <td class="tabular" style="text-align:center;">${a.bookings_count}</td>
+                <td class="tabular" style="text-align:center;">${a.passes_count}</td>
+                <td>${a.is_active ? '<span class="badge badge-approved">نشط</span>' : '<span class="badge badge-rejected">موقوف</span>'}</td>
+                <td>
+                  <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary btn-xs account-toggle-btn"
+                            data-account-id="${a.id}" data-active="${a.is_active ? 'true' : 'false'}">
+                      ${a.is_active ? 'تعطيل' : 'تفعيل'}
+                    </button>
+                    <button type="button" class="btn btn-danger btn-xs account-delete-btn"
+                            data-account-id="${a.id}" data-name="${escapeHtml(a.full_name)}"
+                            data-bookings="${a.bookings_count}" data-passes="${a.passes_count}">حذف</button>
+                  </div>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`;
+
+    el.querySelectorAll('.account-toggle-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-account-id'));
+        const makeActive = btn.getAttribute('data-active') !== 'true';
+        if (!makeActive) {
+          const ok = window.confirm('تعطيل الحساب سيمنع صاحب الحساب من الدخول ويقطع جلسته الحالية. البيانات تبقى كما هي. هل تريد المتابعة؟');
+          if (!ok) return;
+        }
+        try {
+          await api(`/api/manager/customers/${id}/status`, { method: 'PATCH', body: { active: makeActive } });
+          showToast(makeActive ? 'تم تفعيل الحساب.' : 'تم تعطيل الحساب وإيقاف جلسته.', 'success');
+          await loadAccounts();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    });
+
+    el.querySelectorAll('.account-delete-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-account-id'));
+        const name = btn.getAttribute('data-name') || '';
+        try {
+          const result = await api(`/api/manager/customers/${id}`, { method: 'DELETE' });
+          showToast(`تم حذف الحساب (${name}).`, 'success');
+          if (result && result.bookings_count) {
+            await Promise.all([loadAccounts(), loadCustomers(), loadBookings({ append: false })]);
+          } else {
+            await loadAccounts();
+          }
+        } catch (err) {
+          if (err.status === 409 && err.data && err.data.can_force) {
+            const ok = window.confirm(
+              `الحساب (${name}) عليه ${err.data.bookings_count} حجز و ${err.data.passes_count} تذكرة QR.\n`
+              + 'الحذف النهائي سيمسحها كلها ولا يمكن التراجع عنه.\n\n'
+              + 'اضغط موافق للحذف النهائي، أو إلغاء لتعطيل الحساب بدلاً من ذلك.'
+            );
+            if (!ok) return;
+            try {
+              const forced = await api(`/api/manager/customers/${id}?force=true`, { method: 'DELETE' });
+              showToast(`تم حذف الحساب مع ${forced.bookings_count} حجز و ${forced.passes_count} تذكرة.`, 'info');
+              await Promise.all([loadAccounts(), loadCustomers(), loadBookings({ append: false })]);
+            } catch (forceErr) {
+              showToast(forceErr.message, 'error');
+            }
+            return;
+          }
+          showToast(err.message, 'error');
+        }
+      });
+    });
+  }
+
+  function staffOptions(selectedId) {
+    const opts = ['<option value="">— اختر الموظف —</option>'];
+    for (const member of allCrmStaff) {
+      const selected = String(member.id) === String(selectedId) ? ' selected' : '';
+      opts.push(`<option value="${member.id}"${selected}>${escapeHtml(member.full_name || member.username)}</option>`);
+    }
+    return opts.join('');
+  }
+
+  async function openCustomer(customerId) {
+    if (!customerId) return;
+    document.querySelector('[data-mgr-half="crm"]')?.click();
+    mgrActiveCustomerId = customerId;
+    const panel = document.getElementById('mgr-customer-panel');
+    if (!panel) return;
+    panel.innerHTML = '<div class="card-subtle muted">جاري تحميل ملف العميل...</div>';
+    try {
+      const data = await api(`/api/crm/customers/${customerId}`);
+      panel.innerHTML = renderCustomerPanel(data);
+      bindCustomerPanel();
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      panel.innerHTML = `<div class="card-subtle muted">${escapeHtml(err.message)}</div>`;
     }
   }
 
@@ -618,6 +1214,9 @@
     loadBookings();
     loadNotifications();
     loadEvents();
+    loadReminders();
+    loadCustomers();
+    loadAccounts();
     loadStaffList();
     loadCrmTasks();
     if (mgrEmailCtrl) mgrEmailCtrl.loadEmailData();
@@ -874,6 +1473,65 @@
     if (crmFilterStaff) crmFilterStaff.addEventListener('change', () => loadCrmTasks({ append: false }));
     if (crmFilterStatus) crmFilterStatus.addEventListener('change', () => loadCrmTasks({ append: false }));
     if (crmRefreshBtn) crmRefreshBtn.addEventListener('click', () => loadCrmTasks({ append: false }));
+
+    const accountAddToggle = document.getElementById('mgr-account-add-toggle');
+    const accountForm = document.getElementById('mgr-account-form');
+    const accountCancel = document.getElementById('mgr-account-cancel');
+    if (accountAddToggle && accountForm) {
+      accountAddToggle.addEventListener('click', () => accountForm.classList.toggle('hidden'));
+    }
+    if (accountCancel && accountForm) {
+      accountCancel.addEventListener('click', () => accountForm.classList.add('hidden'));
+    }
+    if (accountForm) {
+      accountForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api('/api/manager/customers', {
+            method: 'POST',
+            body: {
+              fullName: document.getElementById('mgr-account-name').value.trim(),
+              phone: document.getElementById('mgr-account-phone').value.trim(),
+              email: document.getElementById('mgr-account-email').value.trim(),
+              password: document.getElementById('mgr-account-password').value
+            }
+          });
+          showToast('تم إنشاء حساب العميل وملفه في الـ CRM.', 'success');
+          accountForm.reset();
+          accountForm.classList.add('hidden');
+          await Promise.all([loadAccounts(), loadCustomers()]);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    const accountSearchBtn = document.getElementById('mgr-account-search-btn');
+    const accountSearchInput = document.getElementById('mgr-account-search');
+    if (accountSearchBtn) accountSearchBtn.addEventListener('click', () => loadAccounts());
+    if (accountSearchInput) {
+      accountSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          loadAccounts();
+        }
+      });
+    }
+
+    const remindersRefreshBtn = document.getElementById('mgr-reminders-refresh-btn');
+    if (remindersRefreshBtn) remindersRefreshBtn.addEventListener('click', () => loadReminders());
+
+    const customerSearchBtn = document.getElementById('mgr-customer-search-btn');
+    const customerSearchInput = document.getElementById('mgr-customer-search');
+    if (customerSearchBtn) customerSearchBtn.addEventListener('click', () => loadCustomers());
+    if (customerSearchInput) {
+      customerSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          loadCustomers();
+        }
+      });
+    }
 
     const crmForm = document.getElementById('mgr-crm-form');
     if (crmForm) {

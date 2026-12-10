@@ -470,6 +470,84 @@
 
       <!-- Half 2: Manager CRM & Staff Task Assignment (XLSX Sheet Style + Team Calendar) -->
       <div id="mgr-half-crm" class="stack-md hidden">
+
+      <!-- CRM hub: what needs action today, and real customer files -->
+      <section class="card stack-md" id="mgr-crm-hub-section">
+        <div class="row-between" style="flex-wrap:wrap; gap:10px;">
+          <div>
+            <span class="badge badge-orange">CRM HUB</span>
+            <h2 class="card-title" style="margin:6px 0 2px;">مهام اليوم والتنبيهات</h2>
+            <p class="muted" style="margin:0; font-size:0.88rem;">تذكير الحفلة قبلها بيوم، متابعة بعدها بأسبوع، تحصيل العربون، ومتابعات الـ CRM — كلها في مكان واحد.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="mgr-reminders-refresh-btn">تحديث التنبيهات</button>
+        </div>
+        <div class="crm-meta-pills" id="mgr-reminders-summary"></div>
+        <div id="mgr-reminders-due" class="stack-sm"></div>
+        <details id="mgr-reminders-upcoming-box">
+          <summary style="cursor:pointer; font-weight:600;">التنبيهات القادمة</summary>
+          <div id="mgr-reminders-upcoming" class="stack-sm" style="margin-top:10px;"></div>
+        </details>
+      </section>
+
+      <section class="card stack-md" id="mgr-customers-section">
+        <div class="row-between" style="flex-wrap:wrap; gap:10px;">
+          <div>
+            <h2 class="card-title" style="margin:0 0 2px;">ملفات العملاء</h2>
+            <p class="muted" style="margin:0; font-size:0.88rem;">كل عميل مربوط بحجوزاته الحقيقية ومدفوعاته ومتابعاته.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input class="form-control" id="mgr-customer-search" type="search" placeholder="ابحث بالاسم أو الموبايل..." style="min-width:220px;">
+            <button type="button" class="btn btn-primary btn-sm" id="mgr-customer-search-btn">بحث</button>
+          </div>
+        </div>
+        <div id="mgr-customer-list"></div>
+        <div id="mgr-customer-panel"></div>
+      </section>
+
+      <section class="card stack-md" id="mgr-accounts-section">
+        <div class="row-between" style="flex-wrap:wrap; gap:10px;">
+          <div>
+            <span class="badge badge-orange">ACCOUNTS</span>
+            <h2 class="card-title" style="margin:6px 0 2px;">حسابات العملاء</h2>
+            <p class="muted" style="margin:0; font-size:0.88rem;">إضافة حساب لعميل، تعطيله مؤقتاً، أو حذفه مع عرض الحجوزات والتذاكر التي ستُحذف معه.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input class="form-control" id="mgr-account-search" type="search" placeholder="ابحث بالاسم أو الموبايل أو الإيميل..." style="min-width:240px;">
+            <button type="button" class="btn btn-primary btn-sm" id="mgr-account-search-btn">بحث</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="mgr-account-add-toggle">+ حساب جديد</button>
+          </div>
+        </div>
+        <div class="crm-meta-pills" id="mgr-accounts-summary"></div>
+        <form class="card-subtle stack-sm hidden" id="mgr-account-form">
+          <strong>إضافة حساب عميل</strong>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="mgr-account-name">الاسم الكامل</label>
+              <input class="form-control" id="mgr-account-name" type="text" required placeholder="اسم العميل كما سيظهر في الحساب">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-account-phone">الموبايل</label>
+              <input class="form-control tabular" id="mgr-account-phone" type="text" required placeholder="010xxxxxxxx">
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="mgr-account-email">البريد الإلكتروني (يُستخدم للدخول)</label>
+              <input class="form-control" id="mgr-account-email" type="email" required placeholder="name@example.com">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mgr-account-password">كلمة المرور المبدئية</label>
+              <input class="form-control" id="mgr-account-password" type="text" required minlength="4" placeholder="4 أحرف على الأقل">
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary btn-sm">حفظ الحساب</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="mgr-account-cancel">إلغاء</button>
+          </div>
+        </form>
+        <div id="mgr-accounts-list"></div>
+      </section>
+
       <section class="card stack-md" id="mgr-crm-section">
         <div class="crm-xlsx-banner">
           <div>

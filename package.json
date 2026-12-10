@@ -7,7 +7,9 @@
     "start": "node server.js",
     "db:init": "node db/init.js",
     "test": "node --test tests/*.test.js",
-    "test:e2e": "py tests/e2e/test_layali_e2e.py"
+    "test:e2e": "py tests/e2e/test_layali_e2e.py",
+    "crm:reminders": "node scripts/crm-reminders.js",
+    "crm:sync": "node scripts/crm-sync.js"
   },
   "dependencies": {
     "arabic-persian-reshaper": "^1.0.1",

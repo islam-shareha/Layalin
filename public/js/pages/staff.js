@@ -398,6 +398,82 @@
     }
   }
 
+  // ---------------------------------------------------------------------
+  // Today's reminders for this staff member (day-before event, follow-ups)
+  // ---------------------------------------------------------------------
+  const STAFF_REMINDER_LABEL = {
+    pre_event: 'قبل الحفلة بيوم',
+    post_event: 'متابعة بعد الحفلة',
+    deposit_due: 'تحصيل العربون',
+    follow_up: 'متابعة CRM'
+  };
+
+  async function loadStaffReminders() {
+    const el = document.getElementById('staff-reminders-due');
+    if (!el) return;
+    try {
+      const data = await api('/api/crm/reminders');
+      const due = (data.due || []).slice(0, 20);
+      if (!due.length) {
+        el.innerHTML = '<div class="card-subtle muted">لا توجد تنبيهات مستحقة اليوم.</div>';
+        return;
+      }
+      el.innerHTML = due.map((r) => `
+        <article class="card-subtle stack-sm" data-reminder-id="${r.id}" style="border-inline-start:3px solid var(--accent-primary);">
+          <div class="row-between">
+            <div>
+              <span class="badge badge-staff">${escapeHtml(STAFF_REMINDER_LABEL[r.kind] || r.kind)}</span>
+              <strong style="margin-inline-start:8px;">${escapeHtml(r.title)}</strong>
+            </div>
+            <span class="muted tabular" style="font-size:0.82rem;">${formatDateTime(r.due_at)}</span>
+          </div>
+          <div class="muted" style="font-size:0.88rem;">${escapeHtml(r.body || '')}</div>
+          <div class="row-between">
+            <span class="muted tabular" style="font-size:0.82rem;">${escapeHtml(r.customer_phone || '')}</span>
+            <button type="button" class="btn btn-primary btn-xs staff-reminder-done-btn" data-reminder-id="${r.id}">تم</button>
+          </div>
+        </article>
+      `).join('');
+      el.querySelectorAll('.staff-reminder-done-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            await api(`/api/crm/reminders/${btn.getAttribute('data-reminder-id')}`, { method: 'PATCH', body: { status: 'done' } });
+            showToast('تم إغلاق التنبيه.', 'success');
+            await loadStaffReminders();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      });
+    } catch (err) {
+      el.innerHTML = `<div class="card-subtle muted">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  // Read-only deposit / balance line for the booking behind a CRM task.
+  async function renderTaskBookingBalance(bookingId) {
+    const box = document.getElementById('staff-task-balance');
+    if (!box || !bookingId) return;
+    try {
+      const data = await api(`/api/bookings/${bookingId}/payments`);
+      const b = data.balance || {};
+      box.innerHTML = `
+        <div class="card-subtle" style="padding:10px 12px;">
+          <div class="row-between">
+            <strong>التحصيل</strong>
+            <span class="muted tabular" style="font-size:0.8rem;">${escapeHtml((data.booking && data.booking.booking_code) || '')}</span>
+          </div>
+          <div class="tabular" style="font-size:0.85rem; margin-top:4px;">
+            الإجمالي: ${formatCurrency(b.total)} · المدفوع: ${formatCurrency(b.paid)} ·
+            <strong style="color:var(--accent-primary);">المتبقي: ${formatCurrency(b.remaining)}</strong>
+          </div>
+          ${b.deposit_required ? `<div class="muted tabular" style="font-size:0.8rem;">العربون المطلوب: ${formatCurrency(b.deposit_required)}</div>` : ''}
+        </div>`;
+    } catch (_err) {
+      box.innerHTML = '';
+    }
+  }
+
   function renderStaffTaskDetailPanel() {
     const panel = document.getElementById('staff-task-detail-panel');
     if (!panel) return;
@@ -437,6 +513,8 @@
           <div class="muted" style="font-size:0.82rem;">
             <strong>المراجع / التجهيزات:</strong> ${escapeHtml([t.partner_1, t.partner_2].filter(Boolean).join(' · '))}
           </div>` : ''}
+
+        <div id="staff-task-balance"></div>
 
         <form id="staff-crm-update-form" class="stack-sm">
           <div class="form-grid">
@@ -495,6 +573,8 @@
         </form>
       </div>
     `;
+
+    if (t.booking_id) renderTaskBookingBalance(t.booking_id);
 
     const updForm = document.getElementById('staff-crm-update-form');
     if (updForm) {
@@ -619,6 +699,7 @@
     loadBookings();
     loadEvents();
     loadStaffCrmTasks();
+    loadStaffReminders();
     if (staffEmailCtrl) staffEmailCtrl.loadEmailData();
   }
 
@@ -681,6 +762,9 @@
       loadBookings();
       loadStaffCrmTasks();
     });
+
+    const staffRemindersRefreshBtn = document.getElementById('staff-reminders-refresh-btn');
+    if (staffRemindersRefreshBtn) staffRemindersRefreshBtn.addEventListener('click', () => loadStaffReminders());
 
     const staffCrmRefreshBtn = document.getElementById('staff-crm-refresh-btn');
     if (staffCrmRefreshBtn) staffCrmRefreshBtn.addEventListener('click', () => loadStaffCrmTasks({ append: false }));

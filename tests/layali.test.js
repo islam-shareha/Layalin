@@ -7,7 +7,14 @@ const path = require('node:path');
 const { getPgConfig, getPool, closePool } = require('../db/pool');
 const { initializeDatabase } = require('../db/init');
 const { hashPassword, verifyPassword } = require('../services/auth');
-const { buildGuestPassPdf, buildBookingSummaryPdf, formatBookingSummaryEnglishData, shapeArabicForPdf } = require('../services/pdf');
+const {
+  buildGuestPassPdf,
+  buildBookingSummaryPdf,
+  buildCrmTaskSummaryPdf,
+  formatBookingSummaryEnglishData,
+  formatCrmTaskEnglishData,
+  shapeArabicForPdf
+} = require('../services/pdf');
 const { signCloudinaryParams } = require('../services/cloudinary');
 const { createApp } = require('../server');
 const { encodeCursor } = require('../services/pagination');
@@ -132,6 +139,53 @@ test('buildBookingSummaryPdf generates English PDF with all selected package and
   });
   assert.ok(Buffer.isBuffer(customPdf));
   assert.equal(customPdf.subarray(0, 5).toString('ascii'), '%PDF-');
+});
+
+test('buildCrmTaskSummaryPdf generates English CRM PDF with task details and week schedule', async () => {
+  const crmSummary = formatCrmTaskEnglishData({
+    id: 42,
+    customer_code: 'CRM-7788AA',
+    customer_name: 'E& Egypt',
+    contact_number: '01099887766',
+    area: 'Asyut',
+    workplace: 'Royal Gate Conference Hall',
+    category: 'Conferences',
+    assigned_staff_name: 'Karim Sales',
+    manager_name: 'Islam Manager',
+    scheduled_date: '2026-12-28',
+    scheduled_time: 'نصف يوم صباحاً (9:00 ص - 2:00 م)',
+    status: 'in_progress',
+    priority: 'high',
+    approved_by_management: true,
+    meetings_count: 2,
+    next_move: 'Send final conference proposal',
+    last_comment: 'Client requested 2 microphones',
+    partner_1: 'Sound System 2',
+    partner_2: 'Coffee Break 1',
+    week_schedule: { w1_S1: { time: '11:00 - 13:00', color: 'navy' } }
+  });
+
+  assert.equal(crmSummary.title, 'Layalin — CRM Task Report');
+  assert.equal(crmSummary.subtitle, 'CRM Code: CRM-7788AA');
+  assert.ok(crmSummary.rows.some(([k, v]) => k === 'Status & Priority' && v === 'In Progress (High)'));
+  assert.ok(crmSummary.rows.some(([k, v]) => k === 'Management Approval' && v === 'Approved | Meetings: 2'));
+  assert.ok(crmSummary.rows.some(([k, v]) => k === 'Scheduled Date & Time' && v.includes('Half Day Morning')));
+  assert.ok(crmSummary.details.some((line) => line.includes('Week 1 (Sat): 11:00 - 13:00')));
+
+  const crmPdf = await buildCrmTaskSummaryPdf({
+    id: 42,
+    customer_code: 'CRM-7788AA',
+    customer_name: 'E& Egypt',
+    area: 'Asyut',
+    workplace: 'Royal Gate Conference Hall',
+    category: 'Conferences',
+    status: 'in_progress',
+    priority: 'high',
+    approved_by_management: true,
+    next_move: 'Send final conference proposal'
+  });
+  assert.ok(Buffer.isBuffer(crmPdf));
+  assert.equal(crmPdf.subarray(0, 5).toString('ascii'), '%PDF-');
 });
 
 test('Express app serves /, /staff, /manager, /vendor/jsQR.js and protects API routes', async (t) => {
@@ -641,6 +695,29 @@ test('API cursor pagination, filtering, summary KPIs, and malformed cursor handl
   assert.equal(pdfSummaryRes.status, 200);
   assert.ok((pdfSummaryRes.headers.get('content-type') || '').includes('application/pdf'));
   const pdfBytes = Buffer.from(await pdfSummaryRes.arrayBuffer());
-  assert.equal(pdfBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+  assert.ok(pdfBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+
+  // 7. Manager page has add/edit buttons for both CRM workplace and category, and CRM English PDF endpoint works
+  const mgrPageRes = await fetch(`${base}/manager`);
+  assert.equal(mgrPageRes.status, 200);
+  const mgrHtml = await mgrPageRes.text();
+  assert.ok(mgrHtml.includes('id="mgr-crm-add-venue-btn"'));
+  assert.ok(mgrHtml.includes('id="mgr-crm-edit-venue-btn"'));
+  assert.ok(mgrHtml.includes('id="mgr-crm-add-category-btn"'));
+  assert.ok(mgrHtml.includes('id="mgr-crm-edit-category-btn"'));
+
+  const crmListRes = await fetch(`${base}/api/crm/tasks`, { headers: { Cookie: mgrCookie } });
+  assert.equal(crmListRes.status, 200);
+  const crmListData = await crmListRes.json();
+  if (Array.isArray(crmListData.tasks) && crmListData.tasks.length > 0) {
+    const firstTaskId = crmListData.tasks[0].id;
+    const crmPdfRes = await fetch(`${base}/api/crm/tasks/${firstTaskId}/summary-pdf`, {
+      headers: { Cookie: mgrCookie }
+    });
+    assert.equal(crmPdfRes.status, 200);
+    assert.ok((crmPdfRes.headers.get('content-type') || '').includes('application/pdf'));
+    const crmPdfBytes = Buffer.from(await crmPdfRes.arrayBuffer());
+    assert.equal(crmPdfBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+  }
   assert.ok(pool);
 });

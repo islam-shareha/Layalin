@@ -8,6 +8,8 @@ const cookieParser = require('cookie-parser');
 const { initializeDatabase } = require('./db/init');
 const { attachUser } = require('./middleware/auth');
 const apiRouter = require('./routes/api');
+const crmHubRouter = require('./routes/crm-hub');
+const customerAdminRouter = require('./routes/customer-admin');
 
 function createApp() {
   const app = express();
@@ -34,6 +36,8 @@ function createApp() {
     res.sendFile(path.join(__dirname, 'public', 'manager.html'));
   });
 
+  app.use('/api', attachUser, crmHubRouter);
+  app.use('/api', attachUser, customerAdminRouter);
   app.use('/api', attachUser, apiRouter);
 
   app.use((err, _req, res, _next) => {
