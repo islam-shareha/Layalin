@@ -55,6 +55,72 @@
     }, 3600);
   }
 
+  // بديل لـ confirm/alert بتاع المتصفح: نافذة من نفس شكل الموقع، بتتلوّن مع الوضع
+  function confirmDialog(options) {
+    const opts = typeof options === 'string' ? { message: options } : (options || {});
+    return new Promise((resolve) => {
+      const previousFocus = document.activeElement;
+      const backdrop = document.createElement('div');
+      backdrop.className = 'ui-dialog-backdrop';
+
+      const dialog = document.createElement('div');
+      dialog.className = 'ui-dialog';
+      dialog.setAttribute('role', 'alertdialog');
+      dialog.setAttribute('aria-modal', 'true');
+      dialog.setAttribute('dir', document.documentElement.dir || 'rtl');
+
+      const message = document.createElement('p');
+      message.className = 'ui-dialog-msg';
+      message.textContent = opts.message || '';
+      dialog.appendChild(message);
+
+      const actions = document.createElement('div');
+      actions.className = 'ui-dialog-actions';
+
+      const okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'btn btn-primary btn-sm ui-dialog-ok' + (opts.danger ? ' is-danger' : '');
+      okBtn.textContent = opts.confirmLabel || 'تأكيد';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-secondary btn-sm ui-dialog-cancel';
+      cancelBtn.textContent = opts.cancelLabel || 'إلغاء';
+
+      actions.appendChild(okBtn);
+      actions.appendChild(cancelBtn);
+      dialog.appendChild(actions);
+      backdrop.appendChild(dialog);
+      document.body.appendChild(backdrop);
+
+      const finish = (result) => {
+        document.removeEventListener('keydown', onKey, true);
+        backdrop.remove();
+        if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+        resolve(result);
+      };
+
+      function onKey(event) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          finish(false);
+        } else if (event.key === 'Enter') {
+          event.preventDefault();
+          finish(true);
+        }
+      }
+
+      okBtn.addEventListener('click', () => finish(true));
+      cancelBtn.addEventListener('click', () => finish(false));
+      backdrop.addEventListener('click', (event) => {
+        if (event.target === backdrop) finish(false);
+      });
+      document.addEventListener('keydown', onKey, true);
+      okBtn.focus();
+    });
+  }
+
   async function api(url, options) {
     const opts = Object.assign({ credentials: 'same-origin', headers: {} }, options || {});
     if (opts.body && typeof opts.body === 'object' && !(opts.body instanceof FormData)) {
@@ -203,6 +269,8 @@
     if (fileInput) {
       fileInput.addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
+        const label = document.querySelector(`[data-file-name-for="${fileInput.id}"]`);
+        if (label) label.textContent = file ? 'صورة محددة' : 'لم يتم اختيار صورة';
         if (!file || typeof root.jsQR !== 'function') return;
         const img = new Image();
         img.onload = () => {
@@ -242,7 +310,67 @@
     'كراسي حرف W': 70
   };
 
-  const SOUND_SYSTEM_UNIT_PRICE = 2500;
+  // Fallbacks used before /api/price-settings answers (and if it ever fails).
+  // The manager edits the real numbers; the server charges what this returns.
+  const DEFAULT_PRICE_SETTINGS = {
+    photography: 2000,
+    soundSystem: 2500,
+    chairs: Object.assign({}, CHAIR_STYLE_PRICES)
+  };
+
+  let priceSettingsCache = null;
+
+  async function loadPriceSettings() {
+    try {
+      const data = await api('/api/price-settings');
+      const settings = data && data.settings;
+      if (!settings) return getPriceSettings();
+      // The manager owns the chair list now: the server's rows are the truth, and
+      // the built-in names are only the fallback when it has none.
+      const chairs = {};
+      (settings.chairs || []).forEach((row) => {
+        if (row && row.style) chairs[row.style] = Number(row.price);
+      });
+      if (Object.keys(chairs).length === 0) Object.assign(chairs, CHAIR_STYLE_PRICES);
+      priceSettingsCache = {
+        photography: Number(settings.photography),
+        soundSystem: Number(settings.soundSystem),
+        chairs
+      };
+      refreshChairStyleSelects(settings.chairs);
+    } catch (_err) {
+      // Keep the last known values; the server still charges its own numbers.
+    }
+    return getPriceSettings();
+  }
+
+  function getPriceSettings() {
+    return priceSettingsCache || DEFAULT_PRICE_SETTINGS;
+  }
+
+  // The chair types come from the manager's price settings, so a renamed or new
+  // type shows up here without touching the markup. The static <option> list
+  // stays as the fallback when the request fails.
+  function refreshChairStyleSelects(rows) {
+    const names = (rows || [])
+      .map((row) => (row && row.style ? String(row.style).trim() : ''))
+      .filter(Boolean);
+    if (names.length === 0) return;
+    ['chair-style', 'staff-chair-style', 'mgr-chair-style'].forEach((id) => {
+      const select = document.getElementById(id);
+      if (!select) return;
+      const current = select.value;
+      while (select.firstChild) select.removeChild(select.firstChild);
+      names.forEach((name) => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        select.appendChild(opt);
+      });
+      if (names.indexOf(current) !== -1) select.value = current;
+      select.dispatchEvent(new Event('change'));
+    });
+  }
 
   function initPortalBookingForm({ prefix, submitUrl, onSuccess }) {
     const form = document.getElementById(`${prefix}-booking-form`);
@@ -281,19 +409,21 @@
       soundDetails.classList.toggle('hidden', !wantsSound);
 
       const venueMeta = CUSTOM_VENUE_META[venueSelect.value] || CUSTOM_VENUE_META.Alegria;
-      const chairUnit = CHAIR_STYLE_PRICES[chairStyleSelect.value] || 50;
+      const prices = getPriceSettings();
+      const chairUnit = prices.chairs[chairStyleSelect.value] || 50;
       const chairsCount = wantsChairs ? Math.max(1, Number(chairsCountInput.value || 1)) : 0;
       const soundCount = wantsSound ? Math.max(1, Number(soundCountInput.value || 1)) : 0;
       const total =
         venueMeta.price +
         (wantsChairs ? chairsCount * chairUnit : 0) +
-        (wantsSound ? soundCount * SOUND_SYSTEM_UNIT_PRICE : 0);
+        (wantsSound ? soundCount * prices.soundSystem : 0);
 
       pricePreview.textContent = formatCurrency(total);
     }
 
     async function loadEvents() {
       try {
+        await loadPriceSettings();
         events = await fetchAllEvents();
         eventSelect.innerHTML = events.map((ev) => (
           `<option value="${ev.id}">${escapeHtml(ev.title)} — ${escapeHtml(ev.venue_name)} (${formatCurrency(ev.price)})</option>`
@@ -371,12 +501,27 @@
     const VENUES_STORAGE_KEY = 'layali_crm_custom_venues_v1';
     const venueSelect = document.getElementById(`${prefix}-offer-venue`);
     const addVenueBtn = document.getElementById(`${prefix}-add-venue-btn`);
+    const editVenueBtn = document.getElementById(`${prefix}-edit-venue-btn`);
     const venueEditor = document.getElementById(`${prefix}-venue-editor`);
     const venueInput = document.getElementById(`${prefix}-venue-custom-input`);
     const saveVenueBtn = document.getElementById(`${prefix}-save-venue-btn`);
     const cancelVenueBtn = document.getElementById(`${prefix}-cancel-venue-btn`);
     let uploadedImageData = '';
     let categoryEditorMode = 'add';
+    let venueEditorMode = 'add';
+
+    function setTimeSlotValue(value) {
+      const sel = document.getElementById(`${prefix}-offer-time`);
+      if (!sel) return;
+      const clean = String(value || '').trim() || 'حسب الاتفاق';
+      if (!Array.from(sel.options).some((opt) => opt.value === clean)) {
+        const opt = document.createElement('option');
+        opt.value = clean;
+        opt.textContent = clean;
+        sel.appendChild(opt);
+      }
+      sel.value = clean;
+    }
 
     function ensureVenueOption(name) {
       if (!venueSelect || !name) return;
@@ -394,32 +539,22 @@
       venueSelect.value = clean;
     }
 
-    function loadSavedVenues() {
-      if (!venueSelect || venueSelect.tagName !== 'SELECT') return;
-      const defaultVenues = (root.LayaliCRM && root.LayaliCRM.PDF_EVENT_CATALOG && root.LayaliCRM.PDF_EVENT_CATALOG.venues)
-        ? root.LayaliCRM.PDF_EVENT_CATALOG.venues.map((v) => v.name)
-        : ['Royal Gate Conference Hall', 'Alegria Cafe — أسيوط', 'Happy Dolphin — أسيوط'];
-      let extra = [];
-      try {
-        const raw = localStorage.getItem(VENUES_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) extra = parsed.map((x) => String(x || '').trim()).filter(Boolean);
-        }
-      } catch (_err) {
-        // ignore
-      }
-      const all = Array.from(new Set([...defaultVenues, 'قاعة جراند ستار - أسيوط', ...extra]));
-      venueSelect.innerHTML = '';
-      all.forEach((v) => ensureVenueOption(v));
-      if (all[0]) venueSelect.value = all[0];
-    }
-
-    loadSavedVenues();
+    // The venue list is the manager's (venues table), so the offer form reads it
+    // from the server; the markup list stays as the fallback.
+    loadVenueOptions(venueSelect);
 
     if (addVenueBtn && venueEditor && venueInput) {
       addVenueBtn.addEventListener('click', () => {
+        venueEditorMode = 'add';
         venueInput.value = '';
+        venueEditor.classList.remove('hidden');
+        venueInput.focus();
+      });
+    }
+    if (editVenueBtn && venueEditor && venueInput && venueSelect) {
+      editVenueBtn.addEventListener('click', () => {
+        venueEditorMode = 'edit';
+        venueInput.value = venueSelect.value || '';
         venueEditor.classList.remove('hidden');
         venueInput.focus();
       });
@@ -431,28 +566,38 @@
       });
     }
     if (saveVenueBtn && venueEditor && venueInput) {
-      saveVenueBtn.addEventListener('click', () => {
+      saveVenueBtn.addEventListener('click', async () => {
         const name = venueInput.value.trim();
         if (!name) {
           showToast('يرجى كتابة اسم المكان أو القاعة.', 'error');
           return;
         }
-        try {
-          const raw = localStorage.getItem(VENUES_STORAGE_KEY);
-          const list = raw ? JSON.parse(raw) : [];
-          if (Array.isArray(list) && !list.includes(name)) {
-            list.push(name);
-            localStorage.setItem(VENUES_STORAGE_KEY, JSON.stringify(list));
-          }
-        } catch (_err) {
-          // ignore
+        const oldName = venueEditorMode === 'edit' && venueSelect ? String(venueSelect.value || '') : '';
+        if (oldName && oldName === name) {
+          showToast('اسم المكان لم يتغير.', 'info');
+          return;
         }
-        ensureVenueOption(name);
-        venueInput.value = '';
-        venueEditor.classList.add('hidden');
-        showToast('تمت إضافة المكان / القاعة الجديدة.', 'success');
+        try {
+          if (oldName) {
+            const data = await api('/api/manager/venues');
+            const row = (data && Array.isArray(data.venues) ? data.venues : []).find((v) => String(v.name) === oldName);
+            if (!row) throw new Error('المكان غير موجود في القائمة. أعد تحميل الصفحة.');
+            await api(`/api/manager/venues/${row.id}`, { method: 'PATCH', body: { name } });
+          } else {
+            await api('/api/manager/venues', { method: 'POST', body: { name } });
+          }
+          await loadVenueOptions(venueSelect);
+          ensureVenueOption(name);
+          showToast(oldName ? 'تم تعديل اسم المكان / القاعة.' : 'تمت إضافة المكان / القاعة الجديدة.', 'success');
+          venueInput.value = '';
+          venueEditor.classList.add('hidden');
+        } catch (err) {
+          showToast(err && err.message ? err.message : 'تعذر حفظ المكان / القاعة.', 'error');
+        }
       });
     }
+
+    loadTimeSlotOptions(`${prefix}-offer-time`);
 
     function saveCategoriesToStorage() {
       if (!categorySelect) return;
@@ -574,7 +719,7 @@
       const evCategory = ev.category || 'عرض خاص';
       ensureCategoryOption(evCategory);
       if (categorySelect) categorySelect.value = evCategory;
-      document.getElementById(`${prefix}-offer-time`).value = ev.time_slot || 'حسب الاتفاق';
+      setTimeSlotValue(ev.time_slot);
       document.getElementById(`${prefix}-offer-description`).value = ev.description || '';
       uploadedImageData = '';
       fileInput.value = '';
@@ -597,6 +742,8 @@
 
     fileInput.addEventListener('change', () => {
       const file = fileInput.files && fileInput.files[0];
+      const label = document.querySelector(`[data-file-name-for="${fileInput.id}"]`);
+      if (label) label.textContent = file ? 'صورة محددة' : 'لم يتم اختيار صورة';
       if (!file) {
         uploadedImageData = '';
         return;
@@ -604,11 +751,13 @@
       if (!file.type.startsWith('image/')) {
         showToast('يرجى اختيار ملف صورة صالح.', 'error');
         fileInput.value = '';
+        if (label) label.textContent = 'لم يتم اختيار صورة';
         return;
       }
       if (file.size > 6 * 1024 * 1024) {
         showToast('حجم الصورة يجب أن لا يتجاوز 6 ميجابايت.', 'error');
         fileInput.value = '';
+        if (label) label.textContent = 'لم يتم اختيار صورة';
         return;
       }
       const reader = new FileReader();
@@ -675,6 +824,28 @@
       }
     });
 
+    const offerPdfBtn = document.getElementById(`${prefix}-offer-pdf-btn`);
+    if (offerPdfBtn) {
+      offerPdfBtn.addEventListener('click', async () => {
+        const photoInput = document.getElementById(`${prefix}-offer-photo-price`);
+        const payload = {
+          title: document.getElementById(`${prefix}-offer-title`).value.trim(),
+          venueName: document.getElementById(`${prefix}-offer-venue`).value.trim(),
+          price: Number(document.getElementById(`${prefix}-offer-price`).value || 0),
+          capacity: Number(document.getElementById(`${prefix}-offer-capacity`).value || 0),
+          chairsCount: Number(document.getElementById(`${prefix}-offer-chairs`).value || 0),
+          photographyPrice: photoInput ? Number(photoInput.value || 0) : 2000,
+          category: document.getElementById(`${prefix}-offer-category`).value,
+          timeSlot: document.getElementById(`${prefix}-offer-time`).value,
+          description: document.getElementById(`${prefix}-offer-description`).value.trim()
+        };
+        offerPdfBtn.disabled = true;
+        const ok = await postPdfDownload('/api/pdf/offer-draft', payload, 'layalin-offer-draft.pdf');
+        offerPdfBtn.disabled = false;
+        if (!ok) showToast('تعذر إنشاء ملف الـ PDF.', 'error');
+      });
+    }
+
     return { startEdit, resetToCreate };
   }
 
@@ -695,6 +866,99 @@
     } catch (_err) {
       return false;
     }
+  }
+
+  // Same download flow as triggerPdfDownload, for the draft documents: the form is
+  // posted as JSON and the response body is the PDF, so nothing is stored server side.
+  async function postPdfDownload(url, payload, fallbackFilename) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload || {})
+      });
+      if (!res.ok) return false;
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = fallbackFilename || 'layalin-document.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  const DEFAULT_TIME_SLOTS = [
+    'حسب الاتفاق',
+    'صباحية (9:00 ص - 1:00 م)',
+    'ظهرية (1:00 م - 5:00 م)',
+    'مسائية (5:00 م - 10:00 م)',
+    'ليلية (8:00 م - 1:00 ص)',
+    'يوم كامل (9:00 ص - 10:00 م)'
+  ];
+
+  // The picker offers the standard periods plus every slot already used by a saved
+  // package, so the list grows with the data instead of being typed by hand.
+  async function loadTimeSlotOptions(selectId) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const keep = sel.value;
+    let slots = DEFAULT_TIME_SLOTS.slice();
+    try {
+      const data = await api('/api/time-slots');
+      if (data && Array.isArray(data.slots)) {
+        const fromData = data.slots.map((s) => String(s || '').trim()).filter(Boolean);
+        slots = Array.from(new Set([...DEFAULT_TIME_SLOTS, ...fromData]));
+      }
+    } catch (_err) {
+      // keep the standard list
+    }
+    sel.innerHTML = slots.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+    sel.value = slots.includes(keep) ? keep : slots[0];
+  }
+
+  /**
+   * Fill a «القاعة / الكافيه» select from the venue list the manager keeps in
+   * the database. The options already in the markup stay as the fallback, so the
+   * form keeps working if the list cannot be read.
+   */
+  async function loadVenueOptions(selectEl) {
+    const sel = typeof selectEl === 'string' ? document.getElementById(selectEl) : selectEl;
+    if (!sel || sel.tagName !== 'SELECT') return null;
+    const keep = sel.value;
+    const isEn = root.LayaliI18n && typeof root.LayaliI18n.getLang === 'function' && root.LayaliI18n.getLang() === 'en';
+    let venues = null;
+    try {
+      const data = await api('/api/venues');
+      if (data && Array.isArray(data.venues)) venues = data.venues;
+    } catch (_err) {
+      venues = null;
+    }
+    if (!venues || !venues.length) return null;
+    sel.innerHTML = venues.map((v) => {
+      const name = String((v && v.name) || '');
+      const cap = Number(v && v.capacity) > 0 ? ` (${Number(v.capacity)} ${isEn ? 'guests' : 'فرد'})` : '';
+      return `<option value="${escapeHtml(name)}">${escapeHtml(name + cap)}</option>`;
+    }).join('');
+    if (keep && venues.some((v) => String(v && v.name) === keep)) sel.value = keep;
+    return venues;
+  }
+
+  // The draft button posts whatever is in the form right now; the server answers
+  // with a PDF and stores nothing.
+  async function downloadBookingDraftPdf(payload, button) {
+    if (!payload) return false;
+    if (button) button.disabled = true;
+    const ok = await postPdfDownload('/api/pdf/booking-draft', payload, 'layalin-request-draft.pdf');
+    if (button) button.disabled = false;
+    if (!ok) showToast('تعذر إنشاء ملف الـ PDF.', 'error');
+    return ok;
   }
 
   function initThemeToggle() {
@@ -731,6 +995,14 @@
           applyTheme(curr === 'light' ? 'dark' : 'light');
         });
       }
+      document.querySelectorAll('[data-menu-toggle]').forEach((toggle) => {
+        toggle.addEventListener('click', () => {
+          const header = toggle.closest('.navbar-inner');
+          const open = toggle.getAttribute('aria-expanded') !== 'true';
+          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          header?.classList.toggle('menu-open', open);
+        });
+      });
     });
   }
 
@@ -740,33 +1012,44 @@
     const form = document.getElementById(`${prefix}-email-form`);
     if (!form) return null;
 
-    const regSelect = document.getElementById(`${prefix}-email-registered`);
     const customInput = document.getElementById(`${prefix}-email-custom`);
-    const regWrap = document.getElementById(`${prefix}-email-reg-wrap`);
-    const customWrap = document.getElementById(`${prefix}-email-custom-wrap`);
+    const regSelect = document.getElementById(`${prefix}-email-registered`);
     const subjectInput = document.getElementById(`${prefix}-email-subject`);
     const bodyInput = document.getElementById(`${prefix}-email-body`);
     const historyEl = document.getElementById(`${prefix}-email-history`);
-    const smtpBanner = document.getElementById(`${prefix}-email-smtp-note`);
-    const submitBtn = form.querySelector('button[type="submit"]');
+    const smtpResult = document.getElementById(`${prefix}-email-smtp-result`);
+    const submitBtn = document.getElementById(`${prefix}-email-send-btn`) || form.querySelector('button[type="submit"]');
 
-    let recipients = [];
-
-    function syncMode() {
-      const mode = form.querySelector(`input[name="${prefix}EmailTargetMode"]:checked`)?.value || 'registered';
+    // The staff form still offers the registered/custom choice; the manager form
+    // has a single address field, so this only runs where those elements exist.
+    const regWrap = document.getElementById(`${prefix}-email-reg-wrap`);
+    const customWrap = document.getElementById(`${prefix}-email-custom-wrap`);
+    const targetRadios = form.querySelectorAll(`input[name="${prefix}EmailTargetMode"]`);
+    function applyTargetMode() {
+      if (!regWrap && !customWrap) return;
+      const picked = form.querySelector(`input[name="${prefix}EmailTargetMode"]:checked`);
+      const mode = picked ? picked.value : 'custom';
       if (regWrap) regWrap.classList.toggle('hidden', mode !== 'registered');
       if (customWrap) customWrap.classList.toggle('hidden', mode !== 'custom');
     }
+    targetRadios.forEach((r) => r.addEventListener('change', applyTargetMode));
+    applyTargetMode();
 
-    form.querySelectorAll(`input[name="${prefix}EmailTargetMode"]`).forEach((radio) => {
-      radio.addEventListener('change', syncMode);
-    });
-    syncMode();
+    function renderSmtpResult(kind, html) {
+      if (!smtpResult) return;
+      smtpResult.className = `alert ${kind === 'ok' ? 'alert-success' : 'alert-error'}`;
+      smtpResult.innerHTML = html;
+      smtpResult.classList.remove('hidden');
+    }
+
+    let recipients = [];
 
     async function loadEmailData() {
       try {
         const data = await api('/api/emails/recipients');
         recipients = data.recipients || [];
+        // The manager form types the address directly; the staff form still
+        // offers its list of known recipients.
         if (regSelect) {
           regSelect.innerHTML = recipients.length > 0
             ? recipients.map((u) => {
@@ -777,11 +1060,6 @@
                 return `<option value="${escapeHtml(u.email)}">${escapeHtml(displayName)} — ${escapeHtml(roleLabel)}</option>`;
               }).join('')
             : `<option value="">لا يوجد مستخدمون أو إيميلات محفوظة بعد</option>`;
-        }
-        if (smtpBanner) {
-          smtpBanner.textContent = data.smtpConfigured
-            ? 'خادم البريد (SMTP) مُفعّل وجاهز للإرسال الفعلي.'
-            : 'سيتم حفظ الرسائل في السجل فوراً (لتفعيل الإرسال الفعلي أضف بيانات SMTP في .env).';
         }
         if (historyEl) {
           const history = data.history || [];
@@ -804,13 +1082,17 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const mode = form.querySelector(`input[name="${prefix}EmailTargetMode"]:checked`)?.value || 'registered';
-      const recipientEmail = mode === 'registered'
-        ? (regSelect ? regSelect.value.trim() : '')
-        : (customInput ? customInput.value.trim() : '');
+      const typed = customInput ? customInput.value.trim() : '';
+      const recipientEmail = typed || (regSelect ? regSelect.value.trim() : '');
 
       if (!recipientEmail) {
+        renderSmtpResult('err', 'اختار مستلم أو اكتب بريد إلكتروني صالح.');
         showToast('يرجى اختيار مستلم أو كتابة البريد الإلكتروني.', 'error');
+        return;
+      }
+      if (!subjectInput || !subjectInput.value.trim() || !bodyInput || !bodyInput.value.trim()) {
+        renderSmtpResult('err', 'اكتب عنوان الرسالة ونصها الأول.');
+        showToast('اكتب عنوان الرسالة ونصها.', 'error');
         return;
       }
 
@@ -826,7 +1108,19 @@
             message: bodyInput.value.trim()
           }
         });
-        showToast(res.sent ? 'تم إرسال الإيميل بنجاح!' : (res.info || 'تم تسجيل الإيميل بنجاح.'), 'success');
+        const path = (res.delivery && res.delivery.transport) || res.transport || 'smtp';
+        const pathLabel = path === 'resend' ? 'Resend' : 'خادم البريد (SMTP)';
+        if (res.sent) {
+          renderSmtpResult('ok', `<strong>تم الإرسال فعلاً</strong> إلى ${escapeHtml(recipientEmail)} عبر ${escapeHtml(pathLabel)}.`);
+          showToast('تم إرسال الإيميل بنجاح!', 'success');
+        } else {
+          const problem = (res.delivery && res.delivery.problem)
+            || (path === 'smtp' ? (res.smtp && res.smtp.problem) : null)
+            || res.info
+            || 'الإرسال الحقيقي مقفول.';
+          renderSmtpResult('err', `<strong>لم يتم الإرسال.</strong> ${escapeHtml(problem)} الرسالة اتحفظت في السجل بس.`);
+          showToast('الرسالة اتسجلت في السجل بس — مش اتبعتت فعلاً.', 'error');
+        }
         subjectInput.value = '';
         bodyInput.value = '';
         if (customInput) customInput.value = '';
@@ -877,19 +1171,115 @@
     }
   }
 
+
+  // A profile photo for the signed-in account. The photo is chosen when the
+  // account is created or by using the avatar control in any portal navbar.
+  function initAvatarUpload() {
+    const slot = document.querySelector('[data-avatar-slot]');
+    const img = slot && slot.querySelector('[data-avatar-img]');
+    const btn = slot && slot.querySelector('[data-avatar-button]');
+    const input = slot && slot.querySelector('[data-avatar-input]');
+    const fileLabel = slot && slot.querySelector('[data-avatar-file-label]');
+    const clearBtn = slot && slot.querySelector('[data-avatar-clear]');
+    const brandAvatar = document.querySelector('[data-brand-avatar]');
+
+    const show = (url) => {
+      if (img) {
+        if (url) {
+          img.src = url;
+          img.classList.remove('hidden');
+          if (clearBtn) clearBtn.classList.remove('hidden');
+        } else {
+          img.classList.add('hidden');
+          img.removeAttribute('src');
+          if (clearBtn) clearBtn.classList.add('hidden');
+        }
+      }
+      if (brandAvatar) {
+        if (url) {
+          brandAvatar.src = url;
+          brandAvatar.classList.remove('hidden');
+        } else {
+          brandAvatar.classList.add('hidden');
+          brandAvatar.removeAttribute('src');
+        }
+      }
+      if (slot && !btn) slot.classList.toggle('hidden', !url);
+    };
+
+    fetch('/api/auth/me', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.user) show(data.user.avatar_url);
+      })
+      .catch(() => {});
+
+    if (!btn || !input) return;
+    btn.addEventListener('click', () => input.click());
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (fileLabel) fileLabel.textContent = file ? 'صورة محددة' : 'لم يتم اختيار صورة';
+      if (!file) return;
+      if (file.size > 6 * 1024 * 1024) {
+        showToast('حجم الصورة أكبر من 6 ميجابايت.', 'error');
+        input.value = '';
+        if (fileLabel) fileLabel.textContent = 'لم يتم اختيار صورة';
+        return;
+      }
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      try {
+        const res = await api('/api/me/avatar', { method: 'PUT', body: { imageData: dataUrl } });
+        show(res.user && res.user.avatar_url);
+        showToast('تم حفظ صورتك.', 'success');
+      } catch (err) {
+        showToast(err && err.message ? err.message : 'تعذر رفع الصورة.', 'error');
+      }
+      input.value = '';
+    });
+    if (clearBtn) clearBtn.addEventListener('click', async () => {
+      try {
+        const res = await api('/api/me/avatar', { method: 'DELETE' });
+        show(res.user && res.user.avatar_url);
+        showToast('تمت إزالة الصورة الشخصية.', 'success');
+      } catch (err) {
+        showToast(err && err.message ? err.message : 'تعذر إزالة الصورة.', 'error');
+      }
+    });
+  }
+
+  // Copyright year in the login footers, so the line never goes stale.
+  document.querySelectorAll('[data-copyright-year]').forEach((el) => {
+    el.textContent = String(new Date().getFullYear());
+  });
+
+  initAvatarUpload();
+
   root.LayaliUI = {
     escapeHtml,
     formatCurrency,
     formatDateTime,
     statusBadge,
     showToast,
+    confirmDialog,
     api,
     triggerPdfDownload,
+    postPdfDownload,
+    downloadBookingDraftPdf,
+    loadTimeSlotOptions,
+    loadVenueOptions,
     initQrScanner,
     initPortalBookingForm,
+    loadPriceSettings,
+    getPriceSettings,
     initPackageOfferForm,
     initEmailSenderPanel,
     fetchAllEvents,
-    renderLoadMoreControl
+    renderLoadMoreControl,
+    initAvatarUpload
   };
 })(window);

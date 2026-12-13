@@ -33,13 +33,13 @@ async function main() {
   );
   console.log(`[crm-reminders] due now: ${due.rowCount}, upcoming: ${upcoming.rows[0].count}`);
   for (const row of due.rows) {
-    console.log(`  - ${row.kind} | ${row.due_at.toISOString()} | ${row.title}`);
+    console.log(`  - ${row.kind} | ${row.due_at.toISOString()}`);
   }
   await closePool();
 }
 
 main().catch(async (err) => {
-  console.error('[crm-reminders] failed:', err.message);
+  console.error('[crm-reminders] failed:', err && (err.code || 'unexpected error'));
   try { await closePool(); } catch (_e) { /* ignore */ }
   process.exit(1);
 });

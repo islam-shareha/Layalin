@@ -21,7 +21,7 @@ async function main() {
 }
 
 main().catch(async (err) => {
-  console.error('[crm-sync] failed:', err.message);
+  console.error('[crm-sync] failed:', err && (err.code || 'unexpected error'));
   try { await closePool(); } catch (_e) { /* ignore */ }
   process.exit(1);
 });

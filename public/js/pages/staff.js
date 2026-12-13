@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { escapeHtml, formatCurrency, formatDateTime, statusBadge, showToast, api, triggerPdfDownload, initPackageOfferForm, initEmailSenderPanel, fetchAllEvents, renderLoadMoreControl } = window.LayaliUI;
+  const { escapeHtml, formatCurrency, formatDateTime, statusBadge, showToast, api, triggerPdfDownload, downloadBookingDraftPdf, initPackageOfferForm, initEmailSenderPanel, fetchAllEvents, renderLoadMoreControl, loadPriceSettings, getPriceSettings, loadVenueOptions, confirmDialog } = window.LayaliUI;
 
   const CUSTOM_VENUE_META = {
     Alegria: { price: 8000, image: '/photos/Screenshot 2026-12-03 182709.png' },
@@ -9,18 +9,17 @@
     'Happy Dolphin': { price: 9000, image: '/photos/HappyDolphen1.jpg' }
   };
 
+  // Prices come from the manager settings so the preview matches what the
+  // server charges. These entries only carry the chair pictures.
   const CHAIR_STYLE_META = {
-    'كراسي شيفاري ذهبي': { price: 60, image: '/images/chair-chiavari-gold.jpg' },
-    'كراسي أبيض مبطن': { price: 50, image: '/images/chair-white-padded.jpg' },
-    'كراسي VIP لاونج': { price: 85, image: '/images/chair-vip-lounge.jpg' },
-    'كراسي مسرح / مؤتمرات': { price: 40, image: '/images/chair-theater.jpg' },
-    'كراسي حرف L': { price: 65, image: '/images/chair-shape-l.jpg' },
-    'كراسي حرف V': { price: 65, image: '/images/chair-shape-v.jpg' },
-    'كراسي حرف W': { price: 70, image: '/images/chair-shape-w.jpg' }
+    'كراسي شيفاري ذهبي': { image: '/images/chair-chiavari-gold.jpg' },
+    'كراسي أبيض مبطن': { image: '/images/chair-white-padded.jpg' },
+    'كراسي VIP لاونج': { image: '/images/chair-vip-lounge.jpg' },
+    'كراسي مسرح / مؤتمرات': { image: '/images/chair-theater.jpg' },
+    'كراسي حرف L': { image: '/images/chair-shape-l.jpg' },
+    'كراسي حرف V': { image: '/images/chair-shape-v.jpg' },
+    'كراسي حرف W': { image: '/images/chair-shape-w.jpg' }
   };
-
-  const SOUND_SYSTEM_UNIT_PRICE = 2500;
-  const PHOTOGRAPHY_DEFAULT_PRICE = 2000;
 
   let allBookings = [];
   let bookingsNextCursor = null;
@@ -41,6 +40,8 @@
   let selectedBookingId = null;
   let staffCustomPdfExtrasCtrl = null;
   let staffEmailCtrl = null;
+  let staffRgCtrl = null;
+  let staffPartyOffersCtrl = null;
 
   async function loadNotifications() {
     const container = document.getElementById('staff-notifications');
@@ -151,7 +152,7 @@
           </div>
           ${booking.customer_notes ? `<div class="muted" style="font-size:0.84rem; margin-top:4px;">${escapeHtml(booking.customer_notes)}</div>` : ''}
           <div style="margin-top:8px;">
-            <a class="btn btn-secondary btn-sm" href="/api/bookings/${booking.id}/summary-pdf">ملخص PDF إنجليزي</a>
+            <a class="btn btn-secondary btn-sm" href="/api/bookings/${booking.id}/summary-pdf">تحميل PDF</a>
           </div>
         </div>
 
@@ -291,6 +292,19 @@
     }
   }
 
+  // Chair styles with their prices, straight from the manager settings.
+  function renderStaffChairOptions() {
+    const select = document.getElementById('staff-chair-style');
+    if (!select) return;
+    const prices = getPriceSettings();
+    const current = select.value;
+    select.innerHTML = Object.keys(prices.chairs).map((style) => {
+      const price = prices.chairs[style] != null ? prices.chairs[style] : 0;
+      return `<option value="${escapeHtml(style)}">${escapeHtml(style)} — ${formatCurrency(price)}</option>`;
+    }).join('');
+    if (current && prices.chairs[current] != null) select.value = current;
+  }
+
   function updateStaffBookingPreview() {
     const priceEl = document.getElementById('staff-booking-price-preview');
     const wantsPhotography = document.querySelector('input[name="staffWantsPhotography"]:checked')?.value === 'yes';
@@ -299,7 +313,7 @@
     if (staffBookingMode === 'package') {
       const evId = Number(document.getElementById('staff-event-select').value);
       const ev = allEvents.find((e) => Number(e.id) === evId);
-      const photoUnit = ev && ev.photography_price != null ? Number(ev.photography_price) : PHOTOGRAPHY_DEFAULT_PRICE;
+      const photoUnit = ev && ev.photography_price != null ? Number(ev.photography_price) : getPriceSettings().photography;
       if (photoLabel) photoLabel.textContent = `(+${formatCurrency(photoUnit)})`;
       const basePrice = ev ? Number(ev.price) : 0;
       priceEl.textContent = formatCurrency(basePrice + (wantsPhotography ? photoUnit : 0));
@@ -318,7 +332,9 @@
       });
       return;
     }
-    const venue = document.getElementById('staff-custom-venue').value || 'Alegria';
+    const venue = document.getElementById('staff-custom-venue').value
+      || (document.getElementById('staff-custom-venue').options[0] || {}).value
+      || '';
     const wantsChairs = document.querySelector('input[name="staffWantsChairs"]:checked')?.value === 'yes';
     const chairStyle = document.getElementById('staff-chair-style').value;
     const chairsCount = wantsChairs ? Math.max(1, Number(document.getElementById('staff-chairs-count').value || 1)) : 0;
@@ -339,14 +355,20 @@
     const chairOverlay = document.getElementById('staff-chair-style-name-overlay');
     if (chairImg) chairImg.src = chairMeta.image;
     if (chairOverlay) chairOverlay.textContent = chairStyle;
-    if (photoLabel) photoLabel.textContent = `(+${formatCurrency(PHOTOGRAPHY_DEFAULT_PRICE)})`;
+    const prices = getPriceSettings();
+    const chairUnitPrice = prices.chairs[chairStyle] != null ? prices.chairs[chairStyle] : 0;
+    if (photoLabel) photoLabel.textContent = `(${formatCurrency(prices.photography)})`;
+    const chairPriceLabel = document.getElementById('staff-chair-price-label');
+    if (chairPriceLabel) chairPriceLabel.textContent = `(${formatCurrency(chairUnitPrice)} للكرسي)`;
+    const soundUnitLabel = document.getElementById('staff-sound-unit-label');
+    if (soundUnitLabel) soundUnitLabel.textContent = `(${formatCurrency(prices.soundSystem)} للواحد)`;
 
     const total =
       baseVenuePrice +
       (pdfExtras ? pdfExtras.extrasPrice : 0) +
-      (wantsChairs ? chairsCount * chairMeta.price : 0) +
-      (wantsSound ? soundCount * SOUND_SYSTEM_UNIT_PRICE : 0) +
-      (wantsPhotography ? PHOTOGRAPHY_DEFAULT_PRICE : 0);
+      (wantsChairs ? chairsCount * chairUnitPrice : 0) +
+      (wantsSound ? soundCount * prices.soundSystem : 0) +
+      (wantsPhotography ? prices.photography : 0);
     priceEl.textContent = formatCurrency(total);
   }
 
@@ -511,7 +533,7 @@
         </div>
         ${(t.partner_1 || t.partner_2) ? `
           <div class="muted" style="font-size:0.82rem;">
-            <strong>المراجع / التجهيزات:</strong> ${escapeHtml([t.partner_1, t.partner_2].filter(Boolean).join(' · '))}
+            <strong>التجهيزات المطلوبة:</strong> ${escapeHtml([t.partner_1, t.partner_2].filter(Boolean).join(' · '))}
           </div>` : ''}
 
         <div id="staff-task-balance"></div>
@@ -549,7 +571,10 @@
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label" for="staff-crm-week-day">اليوم واللون</label>
+              <div style="display:flex; gap:6px;">
+                <label class="form-label" for="staff-crm-week-day" style="flex:1;">اليوم</label>
+                <label class="form-label" for="staff-crm-week-color" style="flex:1;">اللون</label>
+              </div>
               <div style="display:flex; gap:6px;">
                 <select class="form-control" id="staff-crm-week-day" style="flex:1;">
                   <option value="S1">S</option>
@@ -688,13 +713,35 @@
     }
   }
 
+  function applyUserLabel(name, username) {
+    const el = document.getElementById('staff-user-label');
+    const displayName = name || username || '';
+    if (el) {
+      el.textContent = displayName;
+      el.classList.toggle('hidden', !displayName);
+    }
+    const agentEl = document.getElementById('staff-crm-agent-name');
+    if (agentEl && name) agentEl.textContent = name;
+  }
+
+  // Re-read the account name when the tab regains focus, so a rename the manager
+  // made for this staff member shows up without signing out and back in.
+  async function refreshUserLabel() {
+    const workspace = document.getElementById('staff-workspace');
+    if (!workspace || workspace.classList.contains('hidden')) return;
+    try {
+      const me = await api('/api/auth/me');
+      if (me.user) applyUserLabel(me.user.full_name || me.user.username, me.user.username);
+    } catch (_err) {
+      // Offline or signed out: the badge keeps its last value.
+    }
+  }
+
   function showWorkspace(user) {
     document.getElementById('staff-login-gate').classList.add('hidden');
     document.getElementById('staff-workspace').classList.remove('hidden');
     document.getElementById('staff-nav-session').classList.remove('hidden');
-    document.getElementById('staff-user-label').textContent = user.full_name || user.username;
-    const agentEl = document.getElementById('staff-crm-agent-name');
-    if (agentEl) agentEl.textContent = user.full_name || user.username;
+    applyUserLabel(user.full_name || user.username, user.username);
     loadNotifications();
     loadBookings();
     loadEvents();
@@ -706,14 +753,24 @@
   function showLoginGate() {
     document.getElementById('staff-workspace').classList.add('hidden');
     document.getElementById('staff-nav-session').classList.add('hidden');
-    document.getElementById('staff-login-gate').classList.remove('hidden');
+    window.location.replace('/login');
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
+    await loadPriceSettings();
+    renderStaffChairOptions();
+    window.addEventListener('focus', refreshUserLabel);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshUserLabel();
+    });
     const scanner = window.LayaliUI.initQrScanner();
     try {
       const me = await api('/api/auth/me');
-      if (me.user && (me.user.role === 'staff' || me.user.role === 'manager')) {
+      if (me.user && me.user.role === 'manager') {
+        window.location.replace('/manager');
+        return;
+      }
+      if (me.user && me.user.role === 'staff') {
         showWorkspace(me.user);
       } else {
         showLoginGate();
@@ -730,7 +787,10 @@
         const res = await api('/api/auth/login', {
           method: 'POST',
           body: {
-            username: document.getElementById('staff-username').value,
+            identifier: document.getElementById('staff-username').value.trim(),
+            username: document.getElementById('staff-username').value.trim(),
+            email: document.getElementById('staff-username').value.trim(),
+            mobile: document.getElementById('staff-username').value.trim(),
             password: document.getElementById('staff-password').value,
             expectedRole: 'staff'
           }
@@ -744,18 +804,84 @@
 
     document.getElementById('staff-logout-btn').addEventListener('click', async () => {
       scanner.stopCamera();
-      await api('/api/auth/logout', { method: 'POST' });
-      showLoginGate();
+      try {
+        await api('/api/auth/logout', { method: 'POST' });
+      } catch (err) {
+        // The session is cleared on the server either way; go to the login page.
+      }
+      window.location.replace('/login');
     });
 
-    document.querySelectorAll('[data-staff-half]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const target = btn.getAttribute('data-staff-half');
-        document.querySelectorAll('[data-staff-half]').forEach((b) => b.classList.toggle('active', b === btn));
-        document.getElementById('staff-half-ops')?.classList.toggle('hidden', target !== 'ops');
-        document.getElementById('staff-half-crm')?.classList.toggle('hidden', target !== 'crm');
+    // ---------- صفحة الأزرار أولاً، وكل قسم لوحده ----------
+    const PANEL_TITLES = {
+      bookings: 'الحجوزات',
+      crm: 'الـ CRM وتقويم العمليات القادمة',
+      quotes: 'طلب مخصص وباقات رويال جيت',
+      'quote-orders': 'سجل الحجوزات',
+      reports: 'لوحة أدائي ومبيعاتي',
+      notifications: 'إشعارات الموظف من المدير',
+      offers: 'الحفلات',
+      email: 'إرسال بريد إلكتروني',
+      qr: 'فحص وإصدار QR',
+      tickets: 'حجز التذاكر'
+    };
+
+    const panelEls = () => Array.from(document.querySelectorAll('#staff-workspace [data-panel]'));
+    const hashPanel = () => (location.hash || '').replace(/^#\/?/, '').trim();
+
+    let staffBookingsLogCtrl = null;
+
+    function openPanel(slug, options) {
+      const opts = options || {};
+      const wanted = slug || '';
+      const active = panelEls().some((el) => el.getAttribute('data-panel') === wanted) ? wanted : '';
+      panelEls().forEach((el) => el.classList.toggle('hidden', el.getAttribute('data-panel') !== active));
+      document.getElementById('staff-cards')?.classList.toggle('hidden', Boolean(active));
+      document.getElementById('staff-panel-bar')?.classList.toggle('hidden', !active);
+      const titleBox = document.getElementById('staff-panel-title');
+      if (titleBox) titleBox.textContent = active ? (PANEL_TITLES[active] || '') : '';
+      document.querySelectorAll('[data-staff-open]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-staff-open') === active);
       });
+      if (active === 'reports' && window.LayaliDashboard) window.LayaliDashboard.mount('staff');
+      if (active === 'quote-orders' && window.LayaliRGOrders) {
+        if (!staffBookingsLogCtrl) staffBookingsLogCtrl = window.LayaliRGOrders.mount({
+          prefix: 'staff', listId: 'staff-bookings-log-list', filterId: 'staff-bookings-log-filter'
+        });
+        else staffBookingsLogCtrl.reload();
+      }
+      if (!opts.fromHash) {
+        const nextHash = active ? `#/${active}` : '';
+        if ((location.hash || '') !== nextHash) {
+          history.pushState({ panel: active }, '', nextHash || (location.pathname + location.search));
+        }
+      }
+      if (active && !opts.keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.querySelectorAll('[data-staff-open]').forEach((btn) => {
+      btn.addEventListener('click', () => openPanel(btn.getAttribute('data-staff-open')));
     });
+    document.getElementById('staff-back-btn')?.addEventListener('click', () => openPanel(''));
+    window.addEventListener('popstate', () => openPanel(hashPanel(), { fromHash: true }));
+    openPanel(hashPanel(), { fromHash: true, keepScroll: true });
+
+    if (window.LayaliTickets) {
+      window.LayaliTickets.mountDesk({ prefix: 'staff', containerId: 'staff-tickets-mount', canManageSettings: false });
+    }
+
+    if (window.LayaliRG) {
+      staffRgCtrl = window.LayaliRG.mount({
+        prefix: 'staff',
+        containerId: 'staff-rg-mount',
+        canEditPrices: false,
+        canEditPackages: false,
+        canEditItems: true,
+        canDeleteItems: false
+      });
+      const rgRefreshBtn = document.getElementById('staff-rg-refresh-btn');
+      if (rgRefreshBtn && staffRgCtrl) rgRefreshBtn.addEventListener('click', () => staffRgCtrl.reload());
+    }
 
     document.getElementById('staff-refresh-btn').addEventListener('click', () => {
       loadNotifications();
@@ -773,6 +899,40 @@
       await api('/api/notifications/read-all', { method: 'POST' });
       loadNotifications();
     });
+
+    // Party offers: «عرض حفلة جديدة»
+    const staffPartyOfferSection = document.getElementById('staff-party-offer-section');
+    const staffPartyOfferBtn = document.getElementById('staff-party-offer-btn');
+    if (staffPartyOfferBtn && staffPartyOfferSection) {
+      staffPartyOfferBtn.addEventListener('click', () => {
+        const isHidden = staffPartyOfferSection.classList.contains('hidden');
+        staffPartyOfferSection.classList.toggle('hidden', !isHidden);
+        staffPartyOfferBtn.classList.toggle('active', isHidden);
+        if (isHidden) staffPartyOfferSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+    const staffPartyOfferCloseBtn = document.getElementById('staff-party-offer-close-btn');
+    if (staffPartyOfferCloseBtn && staffPartyOfferSection) {
+      staffPartyOfferCloseBtn.addEventListener('click', () => {
+        staffPartyOfferSection.classList.add('hidden');
+        if (staffPartyOfferBtn) staffPartyOfferBtn.classList.remove('active');
+      });
+    }
+    if (window.LayaliPartyOffers) {
+      staffPartyOffersCtrl = window.LayaliPartyOffers.mount({
+        prefix: 'staff',
+        formContainerId: 'staff-party-offer-form',
+        listContainerId: 'staff-party-offers-list',
+        canEdit: false
+      });
+      const staffPartyRefreshBtn = document.getElementById('staff-party-offers-refresh-btn');
+      if (staffPartyRefreshBtn && staffPartyOffersCtrl) staffPartyRefreshBtn.addEventListener('click', () => staffPartyOffersCtrl.reload());
+      api('/api/rg/catalog').then((data) => {
+        if (staffPartyOffersCtrl && data && Array.isArray(data.venues)) {
+          staffPartyOffersCtrl.setVenueNames(data.venues.map((v) => v.nameAr));
+        }
+      }).catch(() => {});
+    }
 
     document.getElementById('staff-mode-pkg-btn').addEventListener('click', () => setStaffBookingMode('package'));
     document.getElementById('staff-mode-custom-btn').addEventListener('click', () => setStaffBookingMode('custom'));
@@ -792,13 +952,15 @@
       onCancelEdit: () => setStaffBookingMode('package')
     });
     if (window.LayaliCRM && window.LayaliCRM.initPdfEventPresetBuilder) {
-      window.LayaliCRM.initPdfEventPresetBuilder('staff');
+      window.LayaliCRM.initPdfEventPresetBuilder('staff', { canEditItems: true, canDeleteItems: false });
     }
     if (window.LayaliCRM && window.LayaliCRM.mountCustomPdfExtras) {
       staffCustomPdfExtrasCtrl = window.LayaliCRM.mountCustomPdfExtras({
         containerId: 'staff-custom-pdf-extras',
         prefix: 'staff',
-        onChange: updateStaffBookingPreview
+        onChange: updateStaffBookingPreview,
+        canEditItems: true,
+        canDeleteItems: false
       });
     }
     if (initEmailSenderPanel) {
@@ -816,7 +978,8 @@
     document.getElementById('staff-delete-pkg-btn').addEventListener('click', async () => {
       const evId = Number(document.getElementById('staff-event-select').value);
       const ev = allEvents.find((e) => Number(e.id) === evId);
-      if (!ev || !window.confirm(`هل تريد حذف الباقة "${ev.title}"؟`)) return;
+      if (!ev) return;
+      if (!(await confirmDialog({ message: `هل تريد حذف الباقة "${ev.title}"؟`, danger: true }))) return;
       try {
         await api(`/api/events/${ev.id}`, { method: 'DELETE' });
         showToast('تم حذف الباقة بنجاح.', 'success');
@@ -827,6 +990,7 @@
     });
     document.getElementById('staff-event-select').addEventListener('change', updateStaffBookingPreview);
     document.getElementById('staff-custom-venue').addEventListener('change', updateStaffBookingPreview);
+    loadVenueOptions('staff-custom-venue').then((list) => { if (list) updateStaffBookingPreview(); });
     document.getElementById('staff-chair-style').addEventListener('change', updateStaffBookingPreview);
     document.getElementById('staff-chairs-count').addEventListener('input', updateStaffBookingPreview);
     document.getElementById('staff-sound-count').addEventListener('input', updateStaffBookingPreview);
@@ -834,13 +998,15 @@
       r.addEventListener('change', updateStaffBookingPreview);
     });
 
-    document.getElementById('staff-create-booking-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
+    // The submit button and the draft PDF button read the form through this builder,
+    // so the downloaded file always matches the request that would be sent.
+    function buildStaffBookingPayload() {
       const payload = {
         bookingType: staffBookingMode,
         wantsPhotography: document.querySelector('input[name="staffWantsPhotography"]:checked')?.value === 'yes',
         customerName: document.getElementById('staff-customer-name').value.trim(),
         customerPhone: document.getElementById('staff-customer-phone').value.trim(),
+        customerEmail: document.getElementById('staff-customer-email').value.trim(),
         partyTitle: document.getElementById('staff-party-title').value.trim(),
         requestedDate: document.getElementById('staff-requested-date').value,
         guestCount: Number(document.getElementById('staff-guest-count').value),
@@ -863,6 +1029,12 @@
         payload.wantsSoundSystem = document.querySelector('input[name="staffWantsSound"]:checked')?.value === 'yes';
         payload.soundSystemCount = Number(document.getElementById('staff-sound-count').value || 0);
       }
+      return payload;
+    }
+
+    document.getElementById('staff-create-booking-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = buildStaffBookingPayload();
       try {
         const res = await api('/api/staff/bookings', { method: 'POST', body: payload });
         showToast(`تم إرسال طلب الحجز (${res.booking.booking_code}) وإخطار المدير.`, 'success');
@@ -876,5 +1048,13 @@
         showToast(err.message, 'error');
       }
     });
+
+    const staffBookingPdfBtn = document.getElementById('staff-booking-pdf-btn');
+    if (staffBookingPdfBtn) {
+      staffBookingPdfBtn.addEventListener('click', async () => {
+        await downloadBookingDraftPdf(buildStaffBookingPayload(), staffBookingPdfBtn);
+      });
+    }
+    if (window.LayaliPasswordReset) window.LayaliPasswordReset.mount('staff');
   });
 })();

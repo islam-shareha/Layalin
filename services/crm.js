@@ -18,6 +18,30 @@ const CAIRO_TZ = 'Africa/Cairo';
 const DEFAULT_DEPOSIT_RATIO = 0.25;
 const REMINDER_HORIZON_DAYS = 90;
 
+// Compare Egyptian phone numbers across old local, international, and raw forms.
+// Keep this expression in step with normalizePhone(): some historical CRM rows
+// predate the international-format storage and still contain local digits.
+function normalizedPhoneSql(valueSql) {
+  const digits = `regexp_replace(COALESCE(${valueSql}, ''), '[^0-9]', '', 'g')`;
+  return `(CASE
+    WHEN ${digits} LIKE '0020%' AND length(${digits}) = 14 THEN '0' || substring(${digits} from 5)
+    WHEN ${digits} LIKE '20%' AND length(${digits}) = 12 THEN '0' || substring(${digits} from 3)
+    WHEN ${digits} LIKE '1%' AND length(${digits}) = 10 THEN '0' || ${digits}
+    ELSE ${digits}
+  END)`;
+}
+
+function customerAccountMatchSql(customerAlias = 'c', userAlias = 'u') {
+  const customerPhone = normalizedPhoneSql(`${customerAlias}.phone`);
+  const customerRawPhone = normalizedPhoneSql(`${customerAlias}.phone_raw`);
+  const userPhone = normalizedPhoneSql(`${userAlias}.phone`);
+  return `(${customerAlias}.user_id = ${userAlias}.id
+    OR (${customerPhone} <> '' AND ${userPhone} <> '' AND ${customerPhone} = ${userPhone})
+    OR (${customerRawPhone} <> '' AND ${userPhone} <> '' AND ${customerRawPhone} = ${userPhone})
+    OR (LOWER(BTRIM(COALESCE(${customerAlias}.email, ''))) <> ''
+        AND LOWER(BTRIM(COALESCE(${customerAlias}.email, ''))) = LOWER(BTRIM(COALESCE(${userAlias}.email, '')))))`;
+}
+
 // Event categories in the booking flow mapped onto the CRM sheet's categories.
 const CRM_CATEGORY_BY_EVENT = {
   'زفاف': 'Weddings',
@@ -66,7 +90,19 @@ async function ensureCustomer(db, input) {
   const raw = displayPhone(data.phone);
 
   if (norm) {
-    const found = await db.query('SELECT * FROM customers WHERE phone = $1', [norm]);
+    const found = await db.query(
+      `SELECT * FROM customers c
+        WHERE ${normalizedPhoneSql('c.phone')} = ${normalizedPhoneSql('$1')}
+           OR ${normalizedPhoneSql('c.phone_raw')} = ${normalizedPhoneSql('$1')}
+           OR ($2::bigint IS NOT NULL AND c.user_id=$2)
+           OR ($3::text <> '' AND LOWER(BTRIM(COALESCE(c.email,'')))=LOWER(BTRIM($3)))
+        ORDER BY (c.user_id=$2) DESC NULLS LAST,
+                 (LOWER(BTRIM(COALESCE(c.email,'')))=LOWER(BTRIM($3))) DESC,
+                 (${normalizedPhoneSql('c.phone')} = ${normalizedPhoneSql('$1')}) DESC,
+                 c.id DESC
+        LIMIT 1`,
+      [data.phone, data.userId || null, String(data.email || '').trim()]
+    );
     if (found.rowCount > 0) {
       const updated = await db.query(
         `UPDATE customers
@@ -502,7 +538,20 @@ async function generateReminders(db, options) {
 async function customerProfile(db, customerId) {
   const id = Number(customerId);
   if (!Number.isInteger(id) || id <= 0) return null;
-  const customerRes = await db.query('SELECT * FROM customers WHERE id = $1', [id]);
+  const customerRes = await db.query(
+    `SELECT c.*, (u.id IS NOT NULL) AS has_account
+       FROM customers c
+       LEFT JOIN LATERAL (
+         SELECT u.id FROM users u
+          WHERE u.role='customer' AND ${customerAccountMatchSql('c', 'u')}
+          ORDER BY (c.user_id=u.id) DESC,
+                   (${normalizedPhoneSql('c.phone')}=${normalizedPhoneSql('u.phone')}) DESC,
+                   u.is_active DESC, u.id DESC
+          LIMIT 1
+       ) u ON true
+      WHERE c.id=$1`,
+    [id]
+  );
   if (customerRes.rowCount === 0) return null;
   const customer = customerRes.rows[0];
 
@@ -610,7 +659,7 @@ async function listCustomers(db, options) {
     const nameP = params.length;
     params.push(`%${normPhone || q}%`);
     const phoneP = params.length;
-    where.push(`(c.full_name ILIKE $${nameP} OR c.phone LIKE $${phoneP} OR c.phone_raw ILIKE $${nameP})`);
+    where.push(`(c.full_name ILIKE $${nameP} OR c.phone LIKE $${phoneP} OR c.phone_raw ILIKE $${nameP} OR ${normalizedPhoneSql('c.phone')} LIKE ${normalizedPhoneSql('$' + phoneP)} || '%' OR ${normalizedPhoneSql('c.phone_raw')} LIKE ${normalizedPhoneSql('$' + phoneP)} || '%')`);
   }
   if (cursorId) {
     params.push(cursorId);
@@ -619,13 +668,24 @@ async function listCustomers(db, options) {
   params.push(limit + 1);
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
+  const orphanMode = String(opts.orphansOnly || '').toLowerCase() === 'true';
   const res = await db.query(
     `SELECT c.id, c.full_name, c.phone, c.phone_raw, c.email, c.area, c.workplace, c.user_id,
+            (u.id IS NOT NULL) AS has_account,
             c.created_at, c.updated_at,
             COALESCE(agg.bookings_count, 0)::int AS bookings_count,
             COALESCE(agg.total_value, 0)::float8 AS total_value,
             COALESCE(agg.paid_value, 0)::float8 AS paid_value
        FROM customers c
+       LEFT JOIN LATERAL (
+         SELECT u.id
+           FROM users u
+          WHERE u.role='customer' AND ${customerAccountMatchSql('c', 'u')}
+          ORDER BY (c.user_id=u.id) DESC,
+                   (${normalizedPhoneSql('c.phone')} = ${normalizedPhoneSql('u.phone')}) DESC,
+                   u.is_active DESC, u.id DESC
+          LIMIT 1
+       ) u ON true
        LEFT JOIN (
          SELECT b.customer_id,
                 COUNT(*)::int AS bookings_count,
@@ -639,7 +699,7 @@ async function listCustomers(db, options) {
           WHERE b.customer_id IS NOT NULL AND b.status <> 'rejected'
           GROUP BY b.customer_id
        ) agg ON agg.customer_id = c.id
-       ${whereSql}
+       ${whereSql}${whereSql ? ' AND' : ' WHERE'} ${orphanMode ? 'u.id IS NULL' : 'true'}
       ORDER BY c.id DESC
       LIMIT $${params.length}`,
     params
@@ -692,6 +752,8 @@ async function syncAll(db) {
 
 module.exports = {
   normalizePhone,
+  normalizedPhoneSql,
+  customerAccountMatchSql,
   ensureCustomer,
   logInteraction,
   bookingMoney,

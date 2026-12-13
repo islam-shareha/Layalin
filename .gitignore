@@ -1,2 +1,10 @@
 node_modules/
 .env
+/photos/uploads/
+*.patch
+changed-files/
+full-changed-files/
+layalin-full/
+patch/
+pdf-samples/
+screenshots/

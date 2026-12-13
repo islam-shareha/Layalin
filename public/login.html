@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090812">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Layalin">
+  <title>تسجيل الدخول | Layalin</title>
+  <link rel="icon" type="image/jpeg" href="/images/layalin-logo.jpg">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script defer src="/js/common.js"></script>
+  <script defer src="/js/validators.js"></script>
+  <script defer src="/js/i18n.js"></script>
+  <script defer src="/js/password-reset.js"></script>
+  <script defer src="/js/pages/login.js"></script>
+  <script defer src="/js/pwa.js"></script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="navbar-inner">
+      <div class="brand">
+        <!-- The logo is not a link on the login page: it must not take you inside. -->
+        <span class="brand-home">
+          <img class="brand-logo" src="/images/layalin-logo.jpg" alt="LAYALIN">
+        </span>
+        <span>Layalin</span>
+      </div>
+      <button type="button" class="menu-toggle-btn" data-menu-toggle aria-label="فتح القائمة" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav-actions" data-menu-panel>
+        <button type="button" class="btn btn-secondary btn-sm hidden" id="pwa-install-btn">ثبّت التطبيق</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="theme-toggle-btn" title="تبديل الوضع">🌙 داكن</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="lang-toggle-btn" title="Switch Language">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <aside id="pwa-ios-hint" class="pwa-ios-hint hidden" role="status" aria-live="polite">
+    <span>لتثبيت التطبيق على iPhone أو iPad، اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية».</span>
+    <button type="button" class="btn btn-secondary btn-sm" data-pwa-ios-close aria-label="إغلاق">×</button>
+  </aside>
+  <main class="container">
+    <section class="card auth-gate stack-md">
+      <div class="login-logo-stage">
+        <div class="login-logo-3d">
+          <span class="login-logo-glow" aria-hidden="true"></span>
+          <span class="login-logo-depth d1" aria-hidden="true"></span>
+          <span class="login-logo-depth d2" aria-hidden="true"></span>
+          <span class="login-logo-depth d3" aria-hidden="true"></span>
+          <span class="login-logo-depth d4" aria-hidden="true"></span>
+          <img class="login-logo-face" src="/images/layalin-logo-mark.png" alt="LAYALIN">
+        </div>
+      </div>
+      <div id="login-heading-block">
+        <h1 style="margin:6px 0 4px; font-size:1.45rem;">تسجيل الدخول</h1>
+        <p class="muted" style="margin:0; font-size:0.9rem;">ادخل ببياناتك وهيفتحلك النظام الخاص بحسابك تلقائياً.</p>
+      </div>
+      <form id="login-form" class="stack-sm">
+        <div class="form-group">
+          <label class="form-label" for="login-username">اسم المستخدم أو البريد الإلكتروني أو رقم الموبايل</label>
+          <input class="form-control" id="login-username" type="text" inputmode="text" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="login-password">كلمة السر</label>
+          <input class="form-control" id="login-password" type="password" autocomplete="current-password" required>
+        </div>
+        <div id="login-error" class="alert alert-error hidden"></div>
+        <button type="button" class="btn btn-secondary btn-block" data-password-reset-open="login">نسيت كلمة السر؟</button>
+        <div class="auth-actions">
+          <button type="submit" class="btn btn-primary">دخول</button>
+          <button type="button" class="btn btn-secondary" id="signup-toggle-btn">إنشاء حساب جديد</button>
+        </div>
+      </form>
+
+      <form id="signup-form" class="stack-sm hidden" novalidate>
+        <h2 class="card-title" style="margin:0;">إنشاء حساب عميل جديد</h2>
+        <p class="muted" style="margin:0; font-size:0.86rem;">سجل حسابك وادخل على طول، وتحجز من غير انتظار.</p>
+        <div class="form-group">
+          <label class="form-label" for="signup-name">الاسم الكامل</label>
+          <input class="form-control" id="signup-name" type="text" autocomplete="name" placeholder="مثال: أحمد محمد علي حسن" required>
+          <span class="muted" style="font-size:0.8rem;">أربع أجزاء بالظبط، مثال: أحمد محمد علي حسن.</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="signup-phone">الموبايل</label>
+          <input class="form-control tabular" id="signup-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01012345678" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="signup-email">البريد الإلكتروني</label>
+          <input class="form-control" id="signup-email" type="email" autocomplete="email" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="signup-gender">النوع</label>
+          <select class="form-control" id="signup-gender" required>
+            <option value="">اختر النوع</option>
+            <option value="male">ذكر</option>
+            <option value="female">أنثى</option>
+          </select>
+          <span class="muted" style="font-size:0.8rem;">بيحدد الحفلات اللي هتظهرلك.</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="signup-photo">الصورة الشخصية (اختياري)</label>
+          <div class="signup-photo-row">
+            <img class="signup-photo-preview hidden" id="signup-photo-preview" alt="الصورة الشخصية">
+            <label class="file-pick" for="signup-photo">
+              <span class="file-pick-btn">اختر صورة</span>
+              <span class="file-pick-name" data-file-name-for="signup-photo">لم يتم اختيار صورة</span>
+              <input class="file-pick-input" id="signup-photo" type="file" accept="image/*">
+            </label>
+          </div>
+          <span class="muted" style="font-size:0.8rem;">تظهر جنب اسمك، وتقدر تضيفها بعدين من الهيدر.</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="signup-password">كلمة المرور</label>
+          <input class="form-control" id="signup-password" type="password" autocomplete="new-password" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="signup-password-confirm">تأكيد كلمة المرور</label>
+          <input class="form-control" id="signup-password-confirm" type="password" autocomplete="new-password" required>
+        </div>
+        <div id="signup-error" class="alert alert-error hidden"></div>
+        <div class="auth-actions">
+          <button type="submit" class="btn btn-primary">إنشاء الحساب</button>
+          <button type="button" class="btn btn-secondary" id="signup-back-btn">رجوع للدخول</button>
+        </div>
+      </form>
+      <footer class="login-footer">
+        <strong>Layalin</strong>
+        <span><span dir="ltr">&copy; <span data-copyright-year>2026</span> ASCS Company</span> — جميع الحقوق محفوظة</span>
+      </footer>
+    </section>
+
+    <section class="modal-backdrop hidden" data-password-reset-modal="login" role="dialog" aria-modal="true" aria-labelledby="login-reset-title">
+      <div class="modal-card stack-sm">
+        <div class="row-between"><h2 class="card-title" id="login-reset-title" style="margin:0;">إعادة تعيين كلمة السر</h2><button type="button" class="btn btn-secondary btn-sm" data-password-reset-close="login" aria-label="إغلاق">×</button></div>
+        <p class="muted" style="margin:0;">أدخل البريد الإلكتروني المسجل في قاعدة البيانات. الرمز صالح لمدة 10 دقائق ويستخدم مرة واحدة.</p>
+        <form class="stack-sm" data-password-reset-form="login">
+          <div class="form-group"><label class="form-label" for="login-reset-identifier">البريد الإلكتروني المسجل في قاعدة البيانات</label><input class="form-control" id="login-reset-identifier" name="identifier" type="email" autocomplete="email" required></div>
+          <button type="button" class="btn btn-secondary btn-block" data-password-reset-send="login">إرسال كود التحقق</button>
+          <div data-password-reset-code-panel="login" class="stack-sm hidden">
+            <div class="form-group"><label class="form-label" for="login-reset-code">كود التحقق</label><input class="form-control tabular" id="login-reset-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></div>
+            <div class="form-group"><label class="form-label" for="login-reset-password">كلمة السر الجديدة</label><input class="form-control" id="login-reset-password" name="newPassword" type="password" autocomplete="new-password" minlength="8"></div>
+            <div class="form-group"><label class="form-label" for="login-reset-password-confirm">تأكيد كلمة السر</label><input class="form-control" id="login-reset-password-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8"></div>
+            <button type="submit" class="btn btn-primary btn-block">تأكيد وتغيير كلمة السر</button>
+          </div>
+          <div class="alert alert-error hidden" data-password-reset-error="login"></div>
+          <div class="alert alert-success hidden" data-password-reset-status="login" role="status"></div>
+        </form>
+      </div>
+    </section>
+  </main>
+  <script>
+    document.querySelectorAll('[data-copyright-year]').forEach(function (el) {
+      el.textContent = String(new Date().getFullYear());
+    });
+  </script>
+</body>
+</html>

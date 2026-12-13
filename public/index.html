@@ -4,38 +4,69 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090812">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Layalin">
   <title>Layalin | حجز الحفلات والإيفينتات</title>
   <link rel="icon" type="image/jpeg" href="/images/layalin-logo.jpg">
   <link rel="stylesheet" href="/css/styles.css">
-  <script defer src="/js/common.js"></script>
   <script defer src="/js/crm-catalog.js"></script>
+  <script defer src="/js/party-offers.js"></script>
   <script defer src="/js/i18n.js"></script>
+  <script defer src="/js/common.js"></script>
+  <script defer src="/js/validators.js"></script>
+  <script defer src="/js/tickets.js"></script>
+  <script defer src="/js/password-reset.js"></script>
   <script defer src="/js/pages/index.js"></script>
+  <script defer src="/js/business-features.js"></script>
+  <script defer src="/js/pwa.js"></script>
 </head>
 
-<body>
+<body class="customer-page">
   <header class="navbar">
     <div class="navbar-inner">
-      <a class="brand" href="/">
-        <img class="brand-logo" src="/images/layalin-logo.jpg" alt="LAYALIN">
-        <span>Layalin</span>
-        <span class="ly-live-pill"><span class="ly-live-dot"></span> Assiut · Live</span>
-      </a>
-      <nav class="nav-actions" aria-label="التنقل">
+      <div class="brand">
+        <a class="brand-home" href="/" aria-label="الصفحة الرئيسية" title="الصفحة الرئيسية">
+          <img class="brand-logo" data-brand-logo src="/images/layalin-logo.jpg" alt="LAYALIN">
+        </a>
+        <span class="brand-portal-label" aria-label="Layalin-Client">Layalin-Client</span>
+        <span id="nav-header-username" class="brand-user-label hidden"></span>
+        <img class="nav-avatar brand-avatar-image hidden" data-brand-avatar alt="الصورة الشخصية للحساب">
+      </div>
+      <button type="button" class="menu-toggle-btn" data-menu-toggle aria-label="فتح القائمة" aria-expanded="false"><span></span><span></span><span></span></button>
+      <nav class="nav-actions" data-menu-panel aria-label="التنقل">
         <button type="button" class="tab-btn active" data-section="events-view">الإيفينتات والحجز</button>
         <button type="button" class="tab-btn hidden" id="nav-bookings-btn" data-section="bookings-view">
           حجوزاتي والإشعارات <span id="nav-notif-badge" class="notif-count hidden">0</span>
         </button>
+        <button type="button" class="btn btn-secondary btn-sm hidden" id="pwa-install-btn">ثبّت التطبيق</button>
         <button type="button" class="btn btn-secondary btn-sm" id="theme-toggle-btn" title="تبديل الوضع">☀️ فاتح</button>
         <button type="button" class="btn btn-secondary btn-sm" id="lang-toggle-btn" title="Switch Language">EN</button>
-        <button type="button" class="btn btn-primary btn-sm" id="nav-login-btn">دخول / إنشاء حساب</button>
         <div id="nav-user-chip" class="hidden" style="display:flex; align-items:center; gap:8px;">
-          <span class="badge badge-approved" id="nav-username-label"></span>
+          <span class="nav-avatar-wrap" data-avatar-slot>
+            <img class="nav-avatar hidden" data-avatar-img alt="صورتي">
+            <button type="button" class="nav-avatar-btn" data-avatar-button title="ارفع صورة ليك">الصورة الشخصية</button>
+            <button type="button" class="btn btn-secondary btn-sm nav-avatar-clear-btn hidden" data-avatar-clear title="إزالة الصورة">إزالة</button>
+            <span class="file-pick-name hidden" data-avatar-file-label>لم يتم اختيار صورة</span>
+            <input type="file" accept="image/*" class="hidden" data-avatar-input>
+          </span>
           <button type="button" class="btn btn-secondary btn-sm" id="nav-logout-btn">خروج</button>
         </div>
       </nav>
     </div>
   </header>
+
+  <aside id="pwa-ios-hint" class="pwa-ios-hint hidden" role="status" aria-live="polite">
+    <span>لتثبيت التطبيق على iPhone أو iPad، اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية».</span>
+    <button type="button" class="btn btn-secondary btn-sm" data-pwa-ios-close aria-label="إغلاق">×</button>
+  </aside>
 
   <main class="container">
     <section class="hero-panel g3d-stage" aria-label="واجهة Layalin الرئيسية">
@@ -44,7 +75,6 @@
           <span class="fp-sticker fp-sticker-orange">QR PASSES</span>
         </div>
         <h1 class="g3d-display">احجز حفلتك الجاية مع Layalin</h1>
-        <p class="g3d-intro">اختر الباقة المناسبة أو صمّم حجزك الخاص فوراً.</p>
         <div class="g3d-action-row">
           <a href="#booking-form-card" class="g3d-arrow-capsule" aria-label="اطلب حجز الآن">
             <svg width="24" height="20" viewBox="0 0 24 20" fill="none" aria-hidden="true">
@@ -62,6 +92,8 @@
 
       <!-- Guglieri 3D Extruded Object Spectacle + Flow Party Glossy Spheres -->
       <div class="g3d-objects-spectacle" aria-hidden="true">
+        <!-- The robot is drawn here once the page has painted; see /js/hero-robot.js -->
+        <div class="hero-robot" id="hero-robot"></div>
         <div class="g3d-sphere g3d-sphere-violet"></div>
         <div class="g3d-sphere g3d-sphere-lime"></div>
         <div class="g3d-sphere g3d-sphere-orange"></div>
@@ -100,212 +132,11 @@
     </section>
 
     <!-- View 1: Events & Booking Request -->
-    <section id="events-view" class="stack-md">
-      <!-- App-style Search & Glowing Category Pills (Mockup 1) -->
-      <div class="ly-discover-bar stack-sm">
-        <div class="ly-search-wrap">
-          <svg class="ly-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
-            <path d="M20 20L16.65 16.65" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
-          <input class="form-control ly-search-input" id="events-search-input" type="search" placeholder="ابحث عن مؤتمر، كافيه، حفل زفاف، أو قاعة...">
-        </div>
-        <div class="ly-cat-pills" id="events-category-bar" role="tablist" aria-label="تصنيفات الإيفينتات">
-          <button type="button" class="ly-cat-pill active" data-cat="all">
-            <span class="ly-cat-icon ly-glow-orange">✨</span>
-            <span>الكل</span>
-          </button>
-          <button type="button" class="ly-cat-pill" data-cat="مؤتمرات">
-            <span class="ly-cat-icon ly-glow-blue">🏛️</span>
-            <span>مؤتمرات</span>
-          </button>
-          <button type="button" class="ly-cat-pill" data-cat="كافيه">
-            <span class="ly-cat-icon ly-glow-orange">☕</span>
-            <span>كافيهات</span>
-          </button>
-          <button type="button" class="ly-cat-pill" data-cat="زفاف">
-            <span class="ly-cat-icon ly-glow-violet">💍</span>
-            <span>زفاف وخطوبة</span>
-          </button>
-          <button type="button" class="ly-cat-pill" data-cat="تخرج">
-            <span class="ly-cat-icon ly-glow-lime">🎓</span>
-            <span>تخرج وحفلات</span>
-          </button>
-          <button type="button" class="ly-cat-pill" data-cat="vip">
-            <span class="ly-cat-icon ly-glow-amber">🥂</span>
-            <span>VIP / سهرات</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="split-grid">
-        <div class="stack-md">
-          <div class="row-between">
-            <div>
-              <h2 style="margin:0; font-size:1.25rem;">الإيفينتات والباقات المتاحة</h2>
-              <span class="muted" style="font-size:0.88rem;">اختر باقة لتعبئة نموذج الحجز تلقائياً، أو اطلب حجزاً
-                خاصاً</span>
-            </div>
-            <button type="button" class="btn btn-gold" id="open-custom-booking-btn">حجز خاص</button>
-          </div>
-          <div id="events-grid" class="events-grid"></div>
-          <div id="events-pagination" class="pagination-footer hidden"></div>
-        </div>
-
-        <aside class="card sticky-panel" id="booking-form-card">
-          <div class="row-between" style="margin-bottom:10px;">
-            <h2 class="card-title" style="margin:0;">طلب حجز حفلة</h2>
-            <button type="button" class="btn btn-gold btn-sm" id="sidebar-custom-booking-btn">حجز خاص</button>
-          </div>
-
-          <form id="booking-form" class="stack-sm">
-            <input type="hidden" id="booking-event-id">
-            <input type="hidden" id="booking-mode" value="package">
-            <div class="form-group">
-              <span class="form-label">الباقة المختارة</span>
-              <div id="selected-event-box" class="card-subtle muted">اختر باقة من قائمة الإيفينتات.</div>
-            </div>
-
-            <!-- Custom Booking Options (shown when "حجز خاص" is active) -->
-            <div id="custom-booking-options" class="custom-booking-box stack-sm hidden">
-              <div class="form-group">
-                <label class="form-label" for="custom-venue">اختيار الكافية / المكان</label>
-                <select class="form-control" id="custom-venue">
-                  <option value="Alegria">Alegria</option>
-                  <option value="RoyalGate">RoyalGate</option>
-                  <option value="Happy Dolphin">Happy Dolphin</option>
-                  <option value="Royal Gate Conference Hall">Royal Gate Conference Hall (200 فرد)</option>
-                  <option value="Royal Gate — Rooftop">Royal Gate — Rooftop (100 فرد)</option>
-                  <option value="Royal Gate — Meeting Office">Royal Gate — Meeting Office (15 فرد)</option>
-                  <option value="Royal Gate — Main Garden">Royal Gate — Main Garden (150 فرد)</option>
-                  <option value="Royal Gate — Upper Garden">Royal Gate — Upper Garden (70 فرد)</option>
-                  <option value="Royal Gate — Exterior Nile Area">Royal Gate — Exterior Nile Area (100 فرد)</option>
-                  <option value="Royal Gate — Lounge">Royal Gate — Lounge (50 فرد)</option>
-                  <option value="Royal Gate — Small Meeting Roof">Royal Gate — Small Meeting Roof (15 فرد)</option>
-                  <option value="Royal Gate — The Horizon">Royal Gate — The Horizon (20 فرد)</option>
-                  <option value="Royal Gate — Indoor Hall">Royal Gate — Indoor Hall (80 فرد)</option>
-                  <option value="Alegria Cafe — أسيوط">Alegria Cafe — أسيوط (80 فرد)</option>
-                  <option value="Happy Dolphin — أسيوط">Happy Dolphin — أسيوط (150 فرد)</option>
-                </select>
-                <div class="custom-venue-preview">
-                  <img id="custom-venue-img" src="/photos/Screenshot 2026-12-03 182709.png" alt="صورة المكان المختار">
-                  <span class="venue-name-overlay" id="custom-venue-name-overlay">Alegria</span>
-                </div>
-              </div>
-
-              <div class="form-group">
-                <span class="form-label">هل تريد كراسي؟</span>
-                <div class="choice-pills">
-                  <label class="choice-pill">
-                    <input type="radio" name="wantsChairs" value="yes" checked>
-                    <span>نعم</span>
-                  </label>
-                  <label class="choice-pill">
-                    <input type="radio" name="wantsChairs" value="no">
-                    <span>لا</span>
-                  </label>
-                </div>
-              </div>
-
-              <div id="chairs-details-group" class="form-grid">
-                <div class="form-group">
-                  <label class="form-label" for="chair-style">شكل الكراسي</label>
-                  <select class="form-control" id="chair-style">
-                    <option value="كراسي شيفاري ذهبي">كراسي شيفاري ذهبي</option>
-                    <option value="كراسي أبيض مبطن">كراسي أبيض مبطن</option>
-                    <option value="كراسي VIP لاونج">كراسي VIP لاونج</option>
-                    <option value="كراسي مسرح / مؤتمرات">كراسي مسرح / مؤتمرات</option>
-                    <option value="كراسي حرف L">كراسي حرف L</option>
-                    <option value="كراسي حرف V">كراسي حرف V</option>
-                    <option value="كراسي حرف W">كراسي حرف W</option>
-                  </select>
-                  <div class="custom-venue-preview">
-                    <img id="chair-style-img" src="/images/chair-chiavari-gold.jpg" alt="صورة شكل الكراسي المختار">
-                    <span class="venue-name-overlay" id="chair-style-name-overlay">كراسي شيفاري ذهبي</span>
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="chairs-count">عدد الكراسي</label>
-                  <input class="form-control tabular" id="chairs-count" type="number" min="1" max="2000" value="50">
-                </div>
-              </div>
-
-              <div class="form-group">
-                <span class="form-label">عاوز ساوند سيستيم؟</span>
-                <div class="choice-pills">
-                  <label class="choice-pill">
-                    <input type="radio" name="wantsSound" value="yes" checked>
-                    <span>نعم</span>
-                  </label>
-                  <label class="choice-pill">
-                    <input type="radio" name="wantsSound" value="no">
-                    <span>لا</span>
-                  </label>
-                </div>
-              </div>
-
-              <div id="sound-details-group" class="form-group">
-                <label class="form-label" for="sound-count">عدد الساوند سيستيم</label>
-                <input class="form-control tabular" id="sound-count" type="number" min="1" max="50" value="1">
-              </div>
-
-              <div id="cust-custom-pdf-extras"></div>
-            </div>
-
-            <div class="form-group">
-              <span class="form-label">عاوز خدمة تصوير؟ <span class="muted tabular" id="booking-photo-price-label">(+2,000 ج.م)</span></span>
-              <div class="choice-pills">
-                <label class="choice-pill">
-                  <input type="radio" name="wantsPhotography" value="yes">
-                  <span>نعم</span>
-                </label>
-                <label class="choice-pill">
-                  <input type="radio" name="wantsPhotography" value="no" checked>
-                  <span>لا</span>
-                </label>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="booking-title">عنوان المناسبة</label>
-              <input class="form-control" id="booking-title" type="text" required placeholder="مثال: حفل زفاف أو خطوبة">
-            </div>
-            <div class="form-grid">
-              <div class="form-group">
-                <label class="form-label" for="booking-date">التاريخ المطلوب</label>
-                <input class="form-control tabular" id="booking-date" type="date" required>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="booking-guests">عدد المدعوين</label>
-                <input class="form-control tabular" id="booking-guests" type="number" min="1" value="100" required>
-              </div>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="booking-notes">ملاحظات إضافية</label>
-              <textarea class="form-control" id="booking-notes" rows="2"
-                placeholder="أي تفاصيل خاصة بالديكور أو الضيافة..."></textarea>
-            </div>
-
-            <div class="card-subtle row-between">
-              <div>
-                <div class="muted" style="font-size:0.82rem;">السعر المقدر</div>
-                <strong id="booking-price-preview" class="tabular"
-                  style="font-size:1.25rem; color:var(--accent-primary);">0 ج.م</strong>
-              </div>
-              <button type="submit" class="btn btn-primary" id="confirm-booking-btn">تأكيد الحجز</button>
-            </div>
-            <div id="booking-form-msg" class="alert hidden"></div>
-          </form>
-        </aside>
-      </div>
-
       <!-- Photos Gallery from /photos folder -->
       <section class="card stack-md" id="photos-gallery-card">
         <div class="row-between">
           <div>
-            <h2 class="card-title" style="margin:0;">معرض صور القاعات والتجهيزات</h2>
-            <p class="muted" style="margin:4px 0 0; font-size:0.88rem;">لقطات حقيقية من قاعات Happy Dolphin وRoyalGate
-              وAlegria وتجهيزات الحفلات</p>
+            <h2 class="card-title" style="margin:0;">الحفلات الجاية</h2>
           </div>
           <div class="gallery-controls" dir="ltr" aria-label="التحكم في عرض الصور">
             <button type="button" class="gallery-nav-btn" id="gallery-prev-btn" aria-label="السابق" title="السابق">&#8249;</button>
@@ -366,6 +197,269 @@
         </div>
         <div class="gallery-dots" id="gallery-dots" aria-label="مؤشرات المعرض"></div>
       </section>
+      <!-- The carousel owns the visible upcoming-party section. Keep this hidden
+           ticket controller mounted so carousel cards can open the booking dialog. -->
+      <div class="hidden" id="upcoming-parties-list" aria-hidden="true"></div>
+
+      <section class="card stack-sm" id="booking-cta">
+      <div class="row-between" style="gap:12px; flex-wrap:wrap;">
+        <div>
+          <h2 class="card-title" style="margin:0;">احجز مناسبتك معانا</h2>
+          <p class="muted" style="margin:4px 0 0; font-size:0.9rem;">اضغط الزرار وتظهرلك الباقات الجاهزة والحجز الخاص.</p>
+        </div>
+        <button type="button" class="btn btn-gold" id="open-booking-btn">احجز مناسبتك معانا</button>
+      </div>
+    </section>
+
+    <section id="events-view" class="stack-md hidden">
+      <!-- App-style Search & Glowing Category Pills (Mockup 1) -->
+      <div class="ly-discover-bar stack-sm">
+        <div class="ly-search-wrap">
+          <svg class="ly-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+            <path d="M20 20L16.65 16.65" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <input class="form-control ly-search-input" id="events-search-input" type="search" placeholder="ابحث عن مؤتمر، كافيه، حفل زفاف، أو قاعة...">
+        </div>
+        <div class="ly-cat-pills" id="events-category-bar" role="tablist" aria-label="تصنيفات الإيفينتات">
+          <button type="button" class="ly-cat-pill active" data-cat="all">
+            <span class="ly-cat-icon ly-glow-orange">✨</span>
+            <span>الكل</span>
+          </button>
+          <button type="button" class="ly-cat-pill" data-cat="مؤتمرات">
+            <span class="ly-cat-icon ly-glow-blue">🏛️</span>
+            <span>مؤتمرات</span>
+          </button>
+          <button type="button" class="ly-cat-pill" data-cat="كافيه">
+            <span class="ly-cat-icon ly-glow-orange">☕</span>
+            <span>كافيهات</span>
+          </button>
+          <button type="button" class="ly-cat-pill" data-cat="زفاف">
+            <span class="ly-cat-icon ly-glow-violet">💍</span>
+            <span>زفاف وخطوبة</span>
+          </button>
+          <button type="button" class="ly-cat-pill" data-cat="تخرج">
+            <span class="ly-cat-icon ly-glow-lime">🎓</span>
+            <span>تخرج وحفلات</span>
+          </button>
+          <button type="button" class="ly-cat-pill" data-cat="vip">
+            <span class="ly-cat-icon ly-glow-amber">🥂</span>
+            <span>VIP / سهرات</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div class="stack-md">
+          <div class="row-between">
+            <div>
+              <h2 style="margin:0; font-size:1.25rem;">الإيفينتات والباقات المتاحة</h2>
+              <span class="muted" style="font-size:0.88rem;">اختر باقة لتعبئة نموذج الحجز تلقائياً، أو اطلب حجزاً
+                خاصاً</span>
+            </div>
+            <button type="button" class="btn btn-gold" id="open-custom-booking-btn">حجز خاص</button>
+          </div>
+          <section class="stack-md hidden" id="party-offers-section">
+            <div>
+              <h2 style="margin:0; font-size:1.25rem;">عروض الحفلات</h2>
+              <span class="muted" style="font-size:0.88rem;">تذاكر حفلات بمواعيدها ونوع الجمهور وسعر التذكرة</span>
+            </div>
+            <div id="party-offers-grid" class="party-offers-grid"></div>
+          </section>
+
+          <div id="events-grid" class="events-grid"></div>
+          <div id="events-pagination" class="pagination-footer hidden"></div>
+        </div>
+
+        <aside class="card sticky-panel" id="booking-form-card">
+          <div class="row-between" style="margin-bottom:10px;">
+            <h2 class="card-title" style="margin:0;">طلب حجز حفلة</h2>
+            <button type="button" class="btn btn-gold btn-sm" id="sidebar-custom-booking-btn">حجز خاص</button>
+          </div>
+
+          <form id="booking-form" class="stack-sm">
+            <input type="hidden" id="booking-event-id">
+            <input type="hidden" id="booking-mode" value="package">
+            <div class="form-group">
+              <span class="form-label">الباقة المختارة</span>
+              <div id="selected-event-box" class="card-subtle muted">اختر باقة من قائمة الإيفينتات.</div>
+            </div>
+
+            <!-- Custom Booking Options (shown when "حجز خاص" is active) -->
+            <div id="custom-booking-options" class="custom-booking-box stack-sm hidden">
+              <div class="form-group">
+                <label class="form-label" for="custom-venue">اختيار الكافية / المكان</label>
+                <select class="form-control" id="custom-venue">
+                  <option value="Alegria">Alegria</option>
+                  <option value="RoyalGate">RoyalGate</option>
+                  <option value="Happy Dolphin">Happy Dolphin</option>
+                  <option value="Royal Gate Conference Hall">Royal Gate Conference Hall (200 فرد)</option>
+                  <option value="Royal Gate — Rooftop">Royal Gate — Rooftop (100 فرد)</option>
+                  <option value="Royal Gate — Meeting Office">Royal Gate — Meeting Office (15 فرد)</option>
+                  <option value="Royal Gate — Main Garden">Royal Gate — Main Garden (150 فرد)</option>
+                  <option value="Royal Gate — Upper Garden">Royal Gate — Upper Garden (70 فرد)</option>
+                  <option value="Royal Gate — Exterior Nile Area">Royal Gate — Exterior Nile Area (100 فرد)</option>
+                  <option value="Royal Gate — Lounge">Royal Gate — Lounge (50 فرد)</option>
+                  <option value="Royal Gate — Small Meeting Roof">Royal Gate — Small Meeting Roof (15 فرد)</option>
+                  <option value="Royal Gate — The Horizon">Royal Gate — The Horizon (20 فرد)</option>
+                  <option value="Royal Gate — Indoor Hall">Royal Gate — Indoor Hall (80 فرد)</option>
+                  <option value="Alegria Cafe — أسيوط">Alegria Cafe — أسيوط (80 فرد)</option>
+                  <option value="Happy Dolphin — أسيوط">Happy Dolphin — أسيوط (150 فرد)</option>
+                </select>
+                <div class="custom-venue-preview">
+                  <img id="custom-venue-img" src="/photos/Screenshot 2026-12-03 182709.png" alt="صورة المكان المختار">
+                  <span class="venue-name-overlay" id="custom-venue-name-overlay">Alegria</span>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <span class="form-label">كراسي</span>
+                <div class="choice-pills">
+                  <label class="choice-pill">
+                    <input type="radio" name="wantsChairs" value="yes" checked>
+                    <span>نعم</span>
+                  </label>
+                  <label class="choice-pill">
+                    <input type="radio" name="wantsChairs" value="no">
+                    <span>لا</span>
+                  </label>
+                </div>
+              </div>
+
+              <div id="chairs-details-group" class="form-grid">
+                <div class="form-group">
+                  <label class="form-label" for="chair-style">شكل الكراسي <span class="muted tabular" id="booking-chair-unit-label"></span></label>
+                  <select class="form-control" id="chair-style">
+                    <option value="كراسي شيفاري ذهبي">كراسي شيفاري ذهبي</option>
+                    <option value="كراسي أبيض مبطن">كراسي أبيض مبطن</option>
+                    <option value="كراسي VIP لاونج">كراسي VIP لاونج</option>
+                    <option value="كراسي مسرح / مؤتمرات">كراسي مسرح / مؤتمرات</option>
+                    <option value="كراسي حرف L">كراسي حرف L</option>
+                    <option value="كراسي حرف V">كراسي حرف V</option>
+                    <option value="كراسي حرف W">كراسي حرف W</option>
+                  </select>
+                  <div class="custom-venue-preview">
+                    <img id="chair-style-img" src="/images/chair-chiavari-gold.jpg" alt="صورة شكل الكراسي المختار">
+                    <span class="venue-name-overlay" id="chair-style-name-overlay">كراسي شيفاري ذهبي</span>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="chairs-count">عدد الكراسي</label>
+                  <input class="form-control tabular" id="chairs-count" type="number" min="1" max="2000" value="50">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <span class="form-label">ساوند سيستيم <span class="muted tabular" id="booking-sound-unit-label"></span></span>
+                <div class="choice-pills">
+                  <label class="choice-pill">
+                    <input type="radio" name="wantsSound" value="yes" checked>
+                    <span>نعم</span>
+                  </label>
+                  <label class="choice-pill">
+                    <input type="radio" name="wantsSound" value="no">
+                    <span>لا</span>
+                  </label>
+                </div>
+              </div>
+
+              <div id="sound-details-group" class="form-group">
+                <label class="form-label" for="sound-count">عدد الساوند سيستيم</label>
+                <input class="form-control tabular" id="sound-count" type="number" min="1" max="50" value="1">
+              </div>
+
+              <div id="cust-custom-pdf-extras"></div>
+            </div>
+
+            <div class="form-group">
+              <span class="form-label">خدمة التصوير <span class="muted tabular" id="booking-photo-price-label"></span></span>
+              <div class="choice-pills">
+                <label class="choice-pill">
+                  <input type="radio" name="wantsPhotography" value="yes">
+                  <span>نعم</span>
+                </label>
+                <label class="choice-pill">
+                  <input type="radio" name="wantsPhotography" value="no" checked>
+                  <span>لا</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="booking-title">عنوان المناسبة</label>
+              <input class="form-control" id="booking-title" type="text" required placeholder="مثال: حفل زفاف أو خطوبة">
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="booking-date">التاريخ المطلوب</label>
+                <input class="form-control tabular" id="booking-date" type="date" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="booking-guests">عدد المدعوين</label>
+                <input class="form-control tabular" id="booking-guests" type="number" min="1" value="100" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="booking-notes">ملاحظات إضافية</label>
+              <textarea class="form-control" id="booking-notes" rows="2"
+                placeholder="أي تفاصيل خاصة بالديكور أو الضيافة..."></textarea>
+            </div>
+
+            <div class="form-group">
+              <span class="form-label">العربون</span>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label" for="booking-deposit-amount">المبلغ المدفوع</label>
+                  <input class="form-control tabular" id="booking-deposit-amount" type="number" min="0" step="0.01" value="0">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="booking-deposit-method">نوع الدفع</label>
+                  <select class="form-control" id="booking-deposit-method">
+                    <option value="cash">كاش</option>
+                    <option value="instapay">إنستا باي</option>
+                    <option value="vodafone_cash">فودافون كاش</option>
+                    <option value="bank_transfer">تحويل بنكي</option>
+                    <option value="card">بطاقة</option>
+                    <option value="other">أخرى</option>
+                  </select>
+                </div>
+              </div>
+              <div class="muted tabular" id="booking-deposit-summary" style="font-size:0.84rem;"></div>
+              <div id="venue-availability-msg" class="alert hidden" style="margin-top:6px;"></div>
+            </div>
+
+            <div class="card-subtle stack-sm">
+              <div class="row-between" style="gap:8px; flex-wrap:wrap;">
+                <input class="form-control" id="booking-promo-code" placeholder="كود الخصم (اختياري)" style="flex:1; min-width:140px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="apply-promo-btn">تطبيق الخصم</button>
+              </div>
+              <div id="promo-code-msg" class="alert hidden"></div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" for="booking-payment-mode">طريقة السداد</label>
+                <select class="form-control" id="booking-payment-mode">
+                  <option value="full">سداد المبلغ بالكامل</option>
+                  <option value="deposit">دفع عربون 30% والباقي قبل الحفلة</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="card-subtle row-between">
+              <div>
+                <div class="muted" style="font-size:0.82rem;">السعر المقدر</div>
+                <strong id="booking-price-preview" class="tabular"
+                  style="font-size:1.25rem; color:var(--accent-primary);">0 ج.م</strong>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-secondary" id="booking-pdf-btn">تحميل PDF</button>
+                <button type="submit" class="btn btn-primary" id="confirm-booking-btn">تأكيد الحجز</button>
+              </div>
+            </div>
+            <div id="booking-form-msg" class="alert hidden"></div>
+          </form>
+        </aside>
+      </div>
+
+    </section>
     </section>
 
     <!-- View 2: Customer Bookings, Notifications & PDF Passes -->
@@ -388,6 +482,32 @@
         <div id="notifications-pagination" class="pagination-footer hidden"></div>
       </aside>
     </section>
+
+    <section id="customer-reviews-section" class="card stack-md" style="margin-top:20px;">
+      <div class="row-between" style="flex-wrap:wrap; gap:8px;">
+        <h2 class="card-title" style="margin:0;">تقييمات وآراء العملاء</h2>
+        <span class="muted" id="public-reviews-summary"></span>
+      </div>
+      <div id="public-reviews-list" class="stack-sm"></div>
+      <form id="customer-review-form" class="card-subtle stack-sm">
+        <strong style="font-size:0.95rem;">أضف تقييمك</strong>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <select class="form-control" id="review-rating" style="max-width:150px;">
+            <option value="5">★★★★★ (5)</option>
+            <option value="4">★★★★☆ (4)</option>
+            <option value="3">★★★☆☆ (3)</option>
+            <option value="2">★★☆☆☆ (2)</option>
+            <option value="1">★☆☆☆☆ (1)</option>
+          </select>
+          <input class="form-control" id="review-party-type" placeholder="نوع الحفلة (زفاف / خطوبة / تخرج)" style="flex:1; min-width:160px;">
+        </div>
+        <textarea class="form-control" id="review-comment" rows="2" placeholder="شاركنا رأيك في الخدمة والتنظيم..." required></textarea>
+        <div class="row-between">
+          <div id="review-form-msg" class="alert hidden" style="margin:0;"></div>
+          <button type="submit" class="btn btn-primary btn-sm">إرسال التقييم</button>
+        </div>
+      </form>
+    </section>
   </main>
 
   <!-- Customer Auth Modal (Register / Login on Booking Confirm) -->
@@ -405,22 +525,40 @@
         <button type="button" class="tab-btn" id="tab-login-btn">تسجيل الدخول</button>
       </div>
 
-      <form id="register-form" class="stack-sm">
+      <form id="register-form" class="stack-sm" novalidate>
         <div class="form-group">
           <label class="form-label" for="reg-fullname">الاسم الكامل</label>
-          <input class="form-control" id="reg-fullname" type="text" required placeholder="مثال: أحمد محمد">
+          <input class="form-control" id="reg-fullname" type="text" required placeholder="مثال: أحمد محمد علي حسن">
+          <span class="muted" style="font-size:0.8rem;">أربع أجزاء بالظبط، مثال: أحمد محمد علي حسن.</span>
         </div>
         <div class="form-group">
           <label class="form-label" for="reg-phone">رقم الموبايل</label>
-          <input class="form-control tabular" id="reg-phone" type="tel" required placeholder="010xxxxxxxx">
+          <input class="form-control tabular" id="reg-phone" type="tel" inputmode="tel" required placeholder="01012345678">
         </div>
         <div class="form-group">
           <label class="form-label" for="reg-email">البريد الإلكتروني</label>
           <input class="form-control" id="reg-email" type="email" required placeholder="name@example.com">
         </div>
         <div class="form-group">
+          <label class="form-label" for="reg-gender">النوع</label>
+          <select class="form-control" id="reg-gender" required>
+            <option value="">اختر النوع</option>
+            <option value="male">ذكر</option>
+            <option value="female">أنثى</option>
+          </select>
+          <span class="muted" style="font-size:0.8rem;">بيحدد الحفلات اللي هتظهرلك.</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reg-photo">الصورة الشخصية (اختياري)</label>
+          <label class="file-pick" for="reg-photo">
+            <span class="file-pick-btn">اختر صورة</span>
+            <span class="file-pick-name" data-file-name-for="reg-photo">لم يتم اختيار صورة</span>
+            <input class="file-pick-input" id="reg-photo" type="file" accept="image/*">
+          </label>
+        </div>
+        <div class="form-group">
           <label class="form-label" for="reg-password">كلمة السر</label>
-          <input class="form-control" id="reg-password" type="password" required minlength="4">
+          <input class="form-control" id="reg-password" type="password" required minlength="8">
         </div>
         <div id="reg-error" class="alert alert-error hidden"></div>
         <button type="submit" class="btn btn-primary btn-block">إنشاء حساب وتأكيد الحجز</button>
@@ -428,27 +566,71 @@
 
       <form id="login-form" class="stack-sm hidden">
         <div class="form-group">
-          <label class="form-label" for="login-email">البريد الإلكتروني</label>
-          <input class="form-control" id="login-email" type="email" required placeholder="name@example.com">
+          <label class="form-label" for="login-email">اسم المستخدم أو البريد الإلكتروني أو رقم الموبايل</label>
+          <input class="form-control" id="login-email" type="text" autocomplete="username" required>
         </div>
         <div class="form-group">
           <label class="form-label" for="login-password">كلمة السر</label>
           <input class="form-control" id="login-password" type="password" required>
         </div>
         <div id="login-error" class="alert alert-error hidden"></div>
+        <button type="button" class="btn btn-secondary btn-block" data-password-reset-open="client">نسيت كلمة السر؟</button>
         <button type="submit" class="btn btn-primary btn-block">تسجيل الدخول</button>
       </form>
     </div>
   </div>
 
+
+  <section class="modal-backdrop hidden" data-password-reset-modal="client" role="dialog" aria-modal="true" aria-labelledby="client-reset-title">
+    <div class="modal-card stack-sm">
+      <div class="row-between"><h2 class="card-title" id="client-reset-title" style="margin:0;">إعادة تعيين كلمة السر</h2><button type="button" class="btn btn-secondary btn-sm" data-password-reset-close="client" aria-label="إغلاق">×</button></div>
+      <p class="muted" style="margin:0;">أدخل البريد الإلكتروني المسجل في قاعدة البيانات. الرمز صالح لمدة 10 دقائق ويستخدم مرة واحدة.</p>
+      <form class="stack-sm" data-password-reset-form="client">
+        <div class="form-group"><label class="form-label" for="client-reset-identifier">البريد الإلكتروني المسجل في قاعدة البيانات</label><input class="form-control" id="client-reset-identifier" name="identifier" type="email" autocomplete="email" required></div>
+        <button type="button" class="btn btn-secondary btn-block" data-password-reset-send="client">إرسال كود التحقق</button>
+        <div data-password-reset-code-panel="client" class="stack-sm hidden">
+          <div class="form-group"><label class="form-label" for="client-reset-code">كود التحقق</label><input class="form-control tabular" id="client-reset-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></div>
+          <div class="form-group"><label class="form-label" for="client-reset-password">كلمة السر الجديدة</label><input class="form-control" id="client-reset-password" name="newPassword" type="password" autocomplete="new-password" minlength="8"></div>
+          <div class="form-group"><label class="form-label" for="client-reset-password-confirm">تأكيد كلمة السر</label><input class="form-control" id="client-reset-password-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8"></div>
+          <button type="submit" class="btn btn-primary btn-block">تأكيد وتغيير كلمة السر</button>
+        </div>
+        <div class="alert alert-error hidden" data-password-reset-error="client"></div>
+        <div class="alert alert-success hidden" data-password-reset-status="client" role="status"></div>
+      </form>
+    </div>
+  </section>
   <footer class="site-footer">
     <div class="site-footer-inner">
       <div class="footer-brand">
-        <img class="footer-logo" src="/images/layalin-logo.jpg" alt="LAYALIN">
+        <a class="brand-home" href="/" aria-label="الصفحة الرئيسية" title="الصفحة الرئيسية">
+          <img class="footer-logo" src="/images/layalin-logo.jpg" alt="LAYALIN">
+        </a>
       </div>
       <div class="footer-rights">&copy; All rights reserved by ASCS Company</div>
     </div>
   </footer>
+  <script>
+    // The hero robot pulls Three.js, so it waits until the page has painted and
+    // the browser is idle. If anything goes wrong the page is exactly as before.
+    (function () {
+      var host = document.getElementById('hero-robot');
+      if (!host) return;
+      var started = false;
+      function start() {
+        if (started) return;
+        started = true;
+        import('/js/hero-robot.js')
+          .then(function (mod) { mod.mountHeroRobot(host); })
+          .catch(function () { host.classList.add('hero-robot-off'); });
+      }
+      function schedule() {
+        if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1800 });
+        else setTimeout(start, 700);
+      }
+      if (document.readyState === 'complete') schedule();
+      else window.addEventListener('load', schedule, { once: true });
+    })();
+  </script>
 </body>
 
 </html>

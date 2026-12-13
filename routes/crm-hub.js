@@ -33,7 +33,8 @@ router.get('/crm/customers', requireRole('manager', 'staff'), async (req, res, n
     const result = await crm.listCustomers(pool, {
       q: req.query.q,
       limit: req.query.limit,
-      cursorId: req.query.cursor
+      cursorId: req.query.cursor,
+      orphansOnly: req.query.orphansOnly
     });
     return res.json(result);
   } catch (err) {

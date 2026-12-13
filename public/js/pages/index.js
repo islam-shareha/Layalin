@@ -1,7 +1,33 @@
 (function () {
   'use strict';
 
-  const { escapeHtml, formatCurrency, formatDateTime, statusBadge, showToast, api, triggerPdfDownload, renderLoadMoreControl } = window.LayaliUI;
+  const { escapeHtml, formatCurrency, formatDateTime, statusBadge, showToast, api, triggerPdfDownload, downloadBookingDraftPdf, renderLoadMoreControl, loadPriceSettings, getPriceSettings, loadVenueOptions } = window.LayaliUI;
+
+  // Same date rule as the ticket dialog: use the calendar day the API sent, so
+  // the card and the dialog always agree and the day never shifts by timezone.
+  function offerDateLabel(value) {
+    if (!value) return '';
+    const text = String(value).slice(0, 10);
+    const parts = text.split('-');
+    if (parts.length === 3) {
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (!Number.isNaN(d.getTime())) {
+        return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+      }
+    }
+    return text;
+  }
+
+  // The offer title usually already carries the audience, so only print it when
+  // the venue name does not already say it.
+  function offerAudienceLabel(audience, venueName) {
+    const value = String(audience || '').trim();
+    if (!value) return '';
+    const name = String(venueName || '');
+    const words = value.split(/\s+/).filter(Boolean);
+    const alreadyThere = words.length > 0 && words.every((word) => name.includes(word));
+    return alreadyThere ? '' : value;
+  }
 
   const CUSTOM_VENUE_META = {
     Alegria: { price: 8000, image: '/photos/Screenshot 2026-12-03 182709.png' },
@@ -9,24 +35,24 @@
     'Happy Dolphin': { price: 9000, image: '/photos/HappyDolphen1.jpg' }
   };
 
+  // Prices are not hardcoded here: the manager edits them and the server charges
+  // the same numbers. These entries only carry the chair pictures.
   const CHAIR_STYLE_META = {
-    'كراسي شيفاري ذهبي': { price: 60, image: '/images/chair-chiavari-gold.jpg' },
-    'كراسي أبيض مبطن': { price: 50, image: '/images/chair-white-padded.jpg' },
-    'كراسي VIP لاونج': { price: 85, image: '/images/chair-vip-lounge.jpg' },
-    'كراسي مسرح / مؤتمرات': { price: 40, image: '/images/chair-theater.jpg' },
-    'كراسي حرف L': { price: 65, image: '/images/chair-shape-l.jpg' },
-    'كراسي حرف V': { price: 65, image: '/images/chair-shape-v.jpg' },
-    'كراسي حرف W': { price: 70, image: '/images/chair-shape-w.jpg' }
+    'كراسي شيفاري ذهبي': { image: '/images/chair-chiavari-gold.jpg' },
+    'كراسي أبيض مبطن': { image: '/images/chair-white-padded.jpg' },
+    'كراسي VIP لاونج': { image: '/images/chair-vip-lounge.jpg' },
+    'كراسي مسرح / مؤتمرات': { image: '/images/chair-theater.jpg' },
+    'كراسي حرف L': { image: '/images/chair-shape-l.jpg' },
+    'كراسي حرف V': { image: '/images/chair-shape-v.jpg' },
+    'كراسي حرف W': { image: '/images/chair-shape-w.jpg' }
   };
-
-  const SOUND_SYSTEM_UNIT_PRICE = 2500;
-  const PHOTOGRAPHY_DEFAULT_PRICE = 2000;
 
   let eventsList = [];
   let eventsNextCursor = null;
   let eventsHasMore = false;
   let eventsLoading = false;
   let eventsRequestSeq = 0;
+  let eventsSearchRequestSeq = 0;
   let activeCategoryFilter = 'all';
   let activeSearchQuery = '';
   let selectedEventId = null;
@@ -35,6 +61,8 @@
   let currentUser = null;
   let pendingBookingPayload = null;
   let notifPollTimer = null;
+  let eventsPollTimer = null;
+  let bookingGateOpen = false;
 
   let myBookingsList = [];
   let myBookingsNextCursor = null;
@@ -59,31 +87,66 @@
     }
   }
 
+  function closeCustomerMenu() {
+    const header = document.querySelector('.navbar-inner');
+    const toggle = header && header.querySelector('[data-menu-toggle]');
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    if (header) header.classList.remove('menu-open');
+  }
+
+  function showCustomerPackages() {
+    const view = document.getElementById('events-view');
+    const cta = document.getElementById('booking-cta');
+    if (view) view.classList.remove('hidden');
+    if (cta) cta.classList.add('hidden');
+    bookingGateOpen = true;
+    showSection('events-view');
+    closeCustomerMenu();
+    requestAnimationFrame(() => {
+      const target = document.getElementById('events-grid');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   function updateAuthUI() {
     const isCustomer = currentUser && currentUser.role === 'customer';
-    document.getElementById('nav-login-btn').classList.toggle('hidden', Boolean(isCustomer));
+    const headerName = document.getElementById('nav-header-username');
+    if (headerName) {
+      headerName.textContent = isCustomer ? (currentUser.full_name || currentUser.username || '') : '';
+      headerName.classList.toggle('hidden', !isCustomer);
+    }
     document.getElementById('nav-user-chip').classList.toggle('hidden', !isCustomer);
     document.getElementById('nav-bookings-btn').classList.toggle('hidden', !isCustomer);
 
     if (isCustomer) {
-      document.getElementById('nav-username-label').textContent = currentUser.full_name || currentUser.username;
       loadNotifications();
       if (!notifPollTimer) {
         notifPollTimer = setInterval(() => {
           if (currentUser) loadNotifications({ poll: true });
         }, 12000);
       }
+      if (!eventsPollTimer) {
+        eventsPollTimer = setInterval(() => {
+          if (currentUser && document.visibilityState === 'visible') loadEvents({ poll: true });
+        }, 15000);
+      }
     } else {
       if (notifPollTimer) {
         clearInterval(notifPollTimer);
         notifPollTimer = null;
+      }
+      if (eventsPollTimer) {
+        clearInterval(eventsPollTimer);
+        eventsPollTimer = null;
       }
       showSection('events-view');
     }
   }
 
   function getCustomBookingState() {
-    const customVenue = document.getElementById('custom-venue').value || 'Alegria';
+    const customVenue = document.getElementById('custom-venue').value
+      || (document.getElementById('custom-venue').options[0] || {}).value
+      || '';
     const wantsChairs = document.querySelector('input[name="wantsChairs"]:checked')?.value === 'yes';
     const chairStyle = document.getElementById('chair-style').value;
     const chairsCount = wantsChairs ? Math.max(1, Number(document.getElementById('chairs-count').value || 1)) : 0;
@@ -91,9 +154,10 @@
     const soundSystemCount = wantsSoundSystem ? Math.max(1, Number(document.getElementById('sound-count').value || 1)) : 0;
     const wantsPhotography = document.querySelector('input[name="wantsPhotography"]:checked')?.value === 'yes';
 
+    const prices = getPriceSettings();
     const venueMeta = CUSTOM_VENUE_META[customVenue] || CUSTOM_VENUE_META.Alegria;
     const chairMeta = CHAIR_STYLE_META[chairStyle] || CHAIR_STYLE_META['كراسي شيفاري ذهبي'];
-    const chairUnit = chairMeta.price;
+    const chairUnit = prices.chairs[chairStyle] != null ? prices.chairs[chairStyle] : 0;
     const guestsCount = Number(document.getElementById('booking-guests')?.value || 40);
     const pdfExtras = customPdfExtrasCtrl ? customPdfExtrasCtrl.getState(customVenue, guestsCount) : null;
     const baseVenuePrice = pdfExtras && pdfExtras.venuePriceOverride != null ? pdfExtras.venuePriceOverride : venueMeta.price;
@@ -102,8 +166,8 @@
       baseVenuePrice +
       (pdfExtras ? pdfExtras.extrasPrice : 0) +
       (wantsChairs ? chairsCount * chairUnit : 0) +
-      (wantsSoundSystem ? soundSystemCount * SOUND_SYSTEM_UNIT_PRICE : 0) +
-      (wantsPhotography ? PHOTOGRAPHY_DEFAULT_PRICE : 0);
+      (wantsSoundSystem ? soundSystemCount * prices.soundSystem : 0) +
+      (wantsPhotography ? prices.photography : 0);
 
     return {
       customVenue,
@@ -123,6 +187,44 @@
     };
   }
 
+  function getDepositState() {
+    const amountInput = document.getElementById('booking-deposit-amount');
+    const methodInput = document.getElementById('booking-deposit-method');
+    const amount = amountInput ? Number(amountInput.value || 0) : 0;
+    return {
+      amount: Number.isFinite(amount) && amount > 0 ? amount : 0,
+      method: methodInput ? methodInput.value : 'cash'
+    };
+  }
+
+  function updateDepositSummary(total) {
+    const box = document.getElementById('booking-deposit-summary');
+    if (!box) return;
+    const deposit = getDepositState().amount;
+    if (!deposit) {
+      box.textContent = '';
+      return;
+    }
+    const remaining = Math.round((total - deposit) * 100) / 100;
+    box.textContent = remaining >= 0
+      ? `العربون: ${formatCurrency(deposit)} · المتبقي: ${formatCurrency(remaining)}`
+      : `العربون أكبر من إجمالي الحجز (${formatCurrency(total)})`;
+  }
+
+  // Chair styles and their prices come from the manager settings, so a changed
+  // price shows here the moment the page loads.
+  function renderChairOptions() {
+    const select = document.getElementById('chair-style');
+    if (!select) return;
+    const prices = getPriceSettings();
+    const current = select.value;
+    select.innerHTML = Object.keys(prices.chairs).map((style) => {
+      const price = prices.chairs[style] != null ? prices.chairs[style] : 0;
+      return `<option value="${escapeHtml(style)}">${escapeHtml(style)} — ${formatCurrency(price)}</option>`;
+    }).join('');
+    if (current && prices.chairs[current] != null) select.value = current;
+  }
+
   function updateCustomBookingUI() {
     if (bookingMode !== 'custom') return;
     const state = getCustomBookingState();
@@ -134,13 +236,20 @@
     const chairOverlay = document.getElementById('chair-style-name-overlay');
     if (chairImg) chairImg.src = state.chairImage;
     if (chairOverlay) chairOverlay.textContent = state.chairStyle;
+    const prices = getPriceSettings();
+    const chairUnitPrice = prices.chairs[state.chairStyle] != null ? prices.chairs[state.chairStyle] : 0;
     const photoLabel = document.getElementById('booking-photo-price-label');
-    if (photoLabel) photoLabel.textContent = `(+${formatCurrency(PHOTOGRAPHY_DEFAULT_PRICE)})`;
+    if (photoLabel) photoLabel.textContent = `(${formatCurrency(prices.photography)})`;
+    const chairUnitLabel = document.getElementById('booking-chair-unit-label');
+    if (chairUnitLabel) chairUnitLabel.textContent = `(${formatCurrency(chairUnitPrice)} للكرسي)`;
+    const soundUnitLabel = document.getElementById('booking-sound-unit-label');
+    if (soundUnitLabel) soundUnitLabel.textContent = `(${formatCurrency(prices.soundSystem)} للواحد)`;
     document.getElementById('booking-price-preview').textContent = formatCurrency(state.totalPrice);
+    updateDepositSummary(state.totalPrice);
 
     const chairsSummary = state.wantsChairs ? `${state.chairStyle} (${state.chairsCount})` : 'بدون كراسي';
     const soundSummary = state.wantsSoundSystem ? `ساوند سيستيم (${state.soundSystemCount})` : 'بدون ساوند سيستيم';
-    const photoSummary = state.wantsPhotography ? `تصوير (+${formatCurrency(PHOTOGRAPHY_DEFAULT_PRICE)})` : 'بدون تصوير';
+    const photoSummary = state.wantsPhotography ? `تصوير (${formatCurrency(prices.photography)})` : 'بدون تصوير';
     document.getElementById('selected-event-box').innerHTML = `
       <div class="row-between">
         <strong>حجز خاص — ${escapeHtml(state.customVenue)}</strong>
@@ -154,11 +263,21 @@
     if (bookingMode !== 'package') return;
     const ev = eventsList.find((e) => Number(e.id) === Number(selectedEventId));
     const base = ev ? Number(ev.price) : 0;
-    const photoUnit = ev && ev.photography_price != null ? Number(ev.photography_price) : PHOTOGRAPHY_DEFAULT_PRICE;
-    const wantsPhotography = document.querySelector('input[name="wantsPhotography"]:checked')?.value === 'yes';
+    const isRgPackage = ev && ev.category === 'باقات رويال جيت';
+    const needsWeddingBooking = !isRgPackage;
+    const photoUnit = ev && ev.photography_price != null ? Number(ev.photography_price) : getPriceSettings().photography;
     const photoLabel = document.getElementById('booking-photo-price-label');
-    if (photoLabel) photoLabel.textContent = `(+${formatCurrency(photoUnit)})`;
-    document.getElementById('booking-price-preview').textContent = formatCurrency(base + (wantsPhotography ? photoUnit : 0));
+    if (isRgPackage) {
+      document.querySelector('input[name="wantsPhotography"][value="no"]')?.click();
+      document.querySelectorAll('input[name="wantsPhotography"]').forEach((radio) => { radio.disabled = true; });
+    } else {
+      document.querySelectorAll('input[name="wantsPhotography"]').forEach((radio) => { radio.disabled = false; });
+    }
+    const wantsPhotography = !isRgPackage && document.querySelector('input[name="wantsPhotography"]:checked')?.value === 'yes';
+    if (photoLabel) photoLabel.textContent = needsWeddingBooking ? `(${formatCurrency(photoUnit)})` : '(مش ضمن العرض)';
+    const total = base + (wantsPhotography ? photoUnit : 0);
+    document.getElementById('booking-price-preview').textContent = formatCurrency(total);
+    updateDepositSummary(total);
   }
 
   function enableCustomBooking() {
@@ -168,6 +287,7 @@
     document.getElementById('booking-event-id').value = '';
     document.getElementById('custom-booking-options').classList.remove('hidden');
     document.getElementById('confirm-booking-btn').disabled = false;
+    document.querySelectorAll('input[name="wantsPhotography"]').forEach((radio) => { radio.disabled = false; });
     document.getElementById('booking-guests').removeAttribute('max');
     if (!document.getElementById('booking-title').value) {
       document.getElementById('booking-title').value = 'حجز خاص';
@@ -206,6 +326,7 @@
         <span class="badge badge-approved tabular">سعة ${ev.capacity}</span>
       </div>
       <div class="muted" style="font-size:0.84rem; margin-top:4px;">${escapeHtml(ev.venue_name)} · ${escapeHtml(ev.time_slot)} · ${formatCurrency(ev.price)}</div>
+      ${ev.category === 'باقات رويال جيت' && ev.description ? `<div class="muted" style="font-size:0.84rem; margin-top:4px;">${escapeHtml(ev.description)}</div>` : ''}
     `;
 
     updatePackagePricePreview();
@@ -260,7 +381,7 @@
             السعة ${ev.capacity} فرد${ev.chairs_count > 0 ? ` · ${ev.chairs_count} كرسي` : ''} · ${escapeHtml(ev.time_slot)}
           </div>
           <div class="muted tabular" style="font-size:0.82rem;">
-            التصوير متاح (+${formatCurrency(ev.photography_price ?? PHOTOGRAPHY_DEFAULT_PRICE)})
+            التصوير متاح (${formatCurrency(ev.photography_price ?? getPriceSettings().photography)})
           </div>
         </div>
         <button type="button" class="btn btn-secondary select-event-btn" data-id="${ev.id}">اختيار وطلب حجز</button>
@@ -297,14 +418,17 @@
     }
     try {
       const params = new URLSearchParams();
+      params.set('limit', '50');
+      params.set('sort', 'recent');
       if (activeSearchQuery.trim()) params.set('q', activeSearchQuery.trim());
       if (activeCategoryFilter && activeCategoryFilter !== 'all') params.set('category', activeCategoryFilter);
       if (append && eventsNextCursor) params.set('cursor', eventsNextCursor);
       const qs = params.toString();
-      const eventsRes = await api(`/api/events${qs ? `?${qs}` : ''}`);
+      const eventsRes = await api(`/api/events?${qs}`);
       if (reqId !== eventsRequestSeq) return;
       const incoming = eventsRes.events || [];
       eventsList = append ? [...eventsList, ...incoming] : incoming;
+      eventsList.sort((a, b) => String(b.event_date || '').localeCompare(String(a.event_date || '')) || Number(b.id) - Number(a.id));
       eventsNextCursor = eventsRes.pagination ? eventsRes.pagination.nextCursor : null;
       eventsHasMore = Boolean(eventsRes.pagination && eventsRes.pagination.hasMore);
       eventsLoading = false;
@@ -324,6 +448,14 @@
   async function submitPendingOrFormBooking(payload) {
     const msgEl = document.getElementById('booking-form-msg');
     msgEl.classList.add('hidden');
+    const promoInput = document.getElementById('booking-promo-code');
+    const paymentModeSelect = document.getElementById('booking-payment-mode');
+    if (promoInput && promoInput.value.trim() && !payload.promoCode) {
+      payload.promoCode = promoInput.value.trim();
+    }
+    if (paymentModeSelect && !payload.paymentMode) {
+      payload.paymentMode = paymentModeSelect.value === 'deposit' ? 'deposit' : 'full';
+    }
     try {
       const data = await api('/api/bookings', { method: 'POST', body: payload });
       pendingBookingPayload = null;
@@ -534,6 +666,11 @@
   // Auth Modal
   function openAuthModal(withPendingBanner) {
     const modal = document.getElementById('auth-modal');
+    try {
+      sessionStorage.setItem('ly-auth-prompted', '1');
+    } catch (err) {
+      // Private mode without storage: the prompt just opens again next time.
+    }
     const banner = document.getElementById('pending-booking-banner');
     lastAuthTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (withPendingBanner && pendingBookingPayload) {
@@ -575,7 +712,7 @@
     const dotsWrap = document.getElementById('gallery-dots');
     if (!card || !track) return;
 
-    const items = Array.from(track.querySelectorAll('.gallery-item'));
+    let items = Array.from(track.querySelectorAll('.gallery-item'));
     if (items.length === 0) return;
 
     let isPaused = false;
@@ -641,11 +778,27 @@
       }
     };
 
+    // A photo whose file is gone leaves a hole in the strip, so the slide goes.
+    track.addEventListener('error', (event) => {
+      const fig = event.target && event.target.closest ? event.target.closest('.gallery-item') : null;
+      if (!fig) return;
+      fig.remove();
+      if (typeof card.__refreshGallery === 'function') card.__refreshGallery();
+    }, true);
+
     if (prevBtn) prevBtn.addEventListener('click', () => slideBy(-1));
     if (nextBtn) nextBtn.addEventListener('click', () => slideBy(1));
 
     track.addEventListener('scroll', updateActiveDot, { passive: true });
     window.addEventListener('resize', buildDots);
+
+    // The offers and upcoming parties are added to the same track after the
+    // page loads, so the slider has to pick them up and re-measure.
+    const refresh = () => {
+      items = Array.from(track.querySelectorAll('.gallery-item'));
+      buildDots();
+    };
+    card.__refreshGallery = refresh;
 
     track.addEventListener('mousedown', (e) => {
       isDragging = true;
@@ -687,25 +840,148 @@
     }
   }
 
+  // «احجز مناسبتك معانا» reveals the packages and the booking form.
+  function initBookingGate() {
+    const btn = document.getElementById('open-booking-btn');
+    const view = document.getElementById('events-view');
+    const cta = document.getElementById('booking-cta');
+    if (!btn || !view) return;
+
+    const keepClosed = () => {
+      if (!bookingGateOpen) view.classList.add('hidden');
+    };
+
+    btn.addEventListener('click', showCustomerPackages);
+
+    keepClosed();
+    setTimeout(keepClosed, 0);
+    setTimeout(keepClosed, 400);
+  }
+
+  // The carousel at the top carries party offers ahead of venue photos.
+  // Offer order is event date DESC, time DESC, then ID DESC.
+  const HERO_CAROUSEL_OFFERS_LIMIT = 4;
+
+  function comparePartyDateTimeThenId(a, b, dateKey, timeKey, idKey = 'id') {
+    const dateOrder = String(b[dateKey] || '').localeCompare(String(a[dateKey] || ''));
+    if (dateOrder) return dateOrder;
+    if (timeKey) {
+      const timeOrder = String(b[timeKey] || '').localeCompare(String(a[timeKey] || ''));
+      if (timeOrder) return timeOrder;
+    }
+    return Number(b[idKey] || 0) - Number(a[idKey] || 0);
+  }
+
+  async function loadCarouselHighlights() {
+    const track = document.getElementById('photos-gallery-grid');
+    const card = document.getElementById('photos-gallery-card');
+    if (!track) return;
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[c]));
+    const slides = [];
+    const shown = new Set();
+    const offerBookData = new Map();
+    let newestOffers = [];
+
+    // The manager-managed gallery. When it has photos they replace the ones the
+    // page ships with, so a photo the manager deleted really is gone.
+    let galleryPhotos = [];
+    try {
+      const galleryRes = await api('/api/gallery');
+      galleryPhotos = (galleryRes && galleryRes.photos) || [];
+    } catch (_err) { /* the page keeps the photos it shipped with */ }
+
+    try {
+      const offersRes = await api('/api/party-offers?limit=100');
+      // Party priority is chronological: latest event date first, then latest start
+      // time on that date, then newest record id as a stable tie-breaker.
+      newestOffers = [...(offersRes.offers || [])]
+        .sort((a, b) => comparePartyDateTimeThenId(a, b, 'eventDate', 'eventTime'));
+      for (const offer of newestOffers.slice(0, HERO_CAROUSEL_OFFERS_LIMIT)) {
+        const url = offer.imageUrl || '/photos/HappyDolphen1.jpg';
+        const identity = `${offer.id}:${offer.eventDate}:${offer.eventTime}`;
+        if (shown.has(identity)) continue;
+        shown.add(identity);
+        offerBookData.set(String(offer.id), offer);
+        slides.push(`<figure class="gallery-item is-offer is-bookable" role="button" tabindex="0"
+            data-offer-book="${esc(offer.id)}"
+            aria-label="احجز تذكرة ${esc(offer.venueName)}"
+            title="اضغط لحجز تذكرة">
+          <img src="${esc(url)}" alt="${esc(offer.venueName)}" loading="lazy">
+          <figcaption><span class="carousel-meta-line" dir="rtl"><bdi class="carousel-title" dir="rtl">${esc(offer.venueName)}</bdi><bdi class="carousel-date" dir="rtl">${esc(offerDateLabel(offer.eventDate))}</bdi><bdi class="carousel-price" dir="ltr">${esc(formatCurrency(offer.ticketPrice || 0))}</bdi></span><span class="gallery-badge">عرض حفلة</span>${offerAudienceLabel(offer.audienceAr, offer.venueName) ? `<span>${esc(offerAudienceLabel(offer.audienceAr, offer.venueName))}</span>` : ''}
+            <span class="offer-book-cta">احجز تذكرة</span>
+          </figcaption>
+        </figure>`);
+      }
+      window.__layaliOfferData = offerBookData;
+    } catch (_err) { /* the gallery keeps the venue photos */ }
+
+    try {
+      // The home carousel uses ticketed party offers above; legacy events remain available in the booking form, not this carousel.
+      const eventsRes = await api('/api/events?limit=50');
+      const today = new Date().toISOString().slice(0, 10);
+      const upcoming = (eventsRes.events || [])
+        .filter((ev) => String(ev.event_date || '') >= today)
+        .sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)) || Number(b.id) - Number(a.id))
+        .slice(0, 4);
+      // Only add legacy event cards when no dated ticket offers were returned. This keeps a newest dated party at the first visual card.
+      for (const ev of (newestOffers.length ? [] : upcoming)) {
+        slides.push(`<figure class="gallery-item is-upcoming">
+          <img src="${esc(ev.image_url || '/photos/Screenshot 2026-12-03 182709.png')}" alt="${esc(ev.title)}" loading="lazy">
+          <figcaption><span class="carousel-meta-line" dir="rtl"><bdi class="carousel-title" dir="rtl">${esc(ev.title)}</bdi><bdi class="carousel-date" dir="rtl">${esc(offerDateLabel(ev.event_date))}</bdi><bdi class="carousel-price" dir="ltr">${esc(formatCurrency(ev.price))}</bdi></span><span class="gallery-badge">حفلة جاية</span></figcaption>
+        </figure>`);
+      }
+    } catch (_err) { /* same */ }
+
+    if (galleryPhotos.length) {
+      track.querySelectorAll('.gallery-item').forEach((el) => el.remove());
+      for (const photo of (newestOffers.length ? [] : galleryPhotos)) {
+        if (shown.has(photo.imageUrl)) continue;
+        shown.add(photo.imageUrl);
+        slides.push(`<figure class="gallery-item">
+          <img src="${esc(photo.imageUrl)}" alt="${esc(photo.captionAr || 'قاعة من قاعات ليالي')}" loading="lazy">
+          <figcaption>${esc(photo.captionAr || '')}</figcaption>
+        </figure>`);
+      }
+    }
+
+    if (!slides.length) return;
+    track.insertAdjacentHTML('afterbegin', slides.join(''));
+    if (card && typeof card.__refreshGallery === 'function') card.__refreshGallery();
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
     initPhotosGallerySlider();
+    initBookingGate();
+    loadCarouselHighlights();
     document.querySelectorAll('[data-section]').forEach((btn) => {
-      btn.addEventListener('click', () => showSection(btn.getAttribute('data-section')));
+      btn.addEventListener('click', () => {
+        const sectionId = btn.getAttribute('data-section');
+        if (sectionId === 'events-view') {
+          showCustomerPackages();
+          return;
+        }
+        closeCustomerMenu();
+        showSection(sectionId);
+      });
     });
 
-    document.getElementById('nav-login-btn').addEventListener('click', () => openAuthModal(false));
     document.getElementById('close-auth-modal').addEventListener('click', closeAuthModal);
     document.getElementById('auth-modal').addEventListener('click', (e) => {
       if (e.target === e.currentTarget) closeAuthModal();
     });
     document.getElementById('tab-register-btn').addEventListener('click', () => switchAuthTab('register'));
     document.getElementById('tab-login-btn').addEventListener('click', () => switchAuthTab('login'));
+    if (window.LayaliPasswordReset) window.LayaliPasswordReset.mount('client');
 
     document.getElementById('nav-logout-btn').addEventListener('click', async () => {
-      await api('/api/auth/logout', { method: 'POST' });
+      try {
+        await api('/api/auth/logout', { method: 'POST' });
+      } catch (err) {
+        // The session is cleared on the server either way; go to the login page.
+      }
       currentUser = null;
       updateAuthUI();
-      showToast('تم تسجيل الخروج.', 'info');
+      window.location.replace('/login');
     });
 
     document.getElementById('open-custom-booking-btn').addEventListener('click', () => {
@@ -721,11 +997,25 @@
       ? window.LayaliCRM.mountCustomPdfExtras({
           containerId: 'cust-custom-pdf-extras',
           prefix: 'cust',
-          onChange: updateCustomBookingUI
+          onChange: updateCustomBookingUI,
+          canEditItems: false
         })
       : null;
 
+    await loadPriceSettings();
+    renderChairOptions();
+    updateCustomBookingUI();
+    updatePackagePricePreview();
+
+    document.getElementById('booking-deposit-amount').addEventListener('input', () => {
+      if (bookingMode === 'custom') updateCustomBookingUI();
+      else updatePackagePricePreview();
+    });
+
     document.getElementById('custom-venue').addEventListener('change', updateCustomBookingUI);
+    // The venue list lives in the database, so the manager can add or delete a
+    // hall and this dropdown follows without touching the page.
+    loadVenueOptions('custom-venue').then((list) => { if (list) updateCustomBookingUI(); });
     document.getElementById('chair-style').addEventListener('change', updateCustomBookingUI);
     document.getElementById('chairs-count').addEventListener('input', updateCustomBookingUI);
     document.getElementById('sound-count').addEventListener('input', updateCustomBookingUI);
@@ -740,13 +1030,12 @@
       });
     });
 
-    document.getElementById('booking-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      let payload;
-
+    // One builder feeds both the submit button and the draft PDF button, so the file
+    // he downloads is exactly the request this form would send.
+    function buildBookingPayload() {
       if (bookingMode === 'custom') {
         const state = getCustomBookingState();
-        payload = {
+        return {
           bookingType: 'custom',
           customVenue: state.customVenue,
           customDurationPackage: state.customDurationPackage,
@@ -759,26 +1048,35 @@
           wantsSoundSystem: state.wantsSoundSystem,
           soundSystemCount: state.soundSystemCount,
           wantsPhotography: state.wantsPhotography,
+          depositAmount: getDepositState().amount,
+          depositMethod: getDepositState().method,
           partyTitle: document.getElementById('booking-title').value,
           requestedDate: document.getElementById('booking-date').value,
           guestCount: Number(document.getElementById('booking-guests').value),
           customerNotes: document.getElementById('booking-notes').value
         };
-      } else {
-        const eventId = Number(document.getElementById('booking-event-id').value);
-        if (!eventId) {
-          showToast('يرجى اختيار باقة إيفينت أو الضغط على حجز خاص.', 'error');
-          return;
-        }
-        payload = {
-          bookingType: 'package',
-          eventId,
-          wantsPhotography: document.querySelector('input[name="wantsPhotography"]:checked')?.value === 'yes',
-          partyTitle: document.getElementById('booking-title').value,
-          requestedDate: document.getElementById('booking-date').value,
-          guestCount: Number(document.getElementById('booking-guests').value),
-          customerNotes: document.getElementById('booking-notes').value
-        };
+      }
+      const eventId = Number(document.getElementById('booking-event-id').value);
+      if (!eventId) return null;
+      return {
+        bookingType: 'package',
+        eventId,
+        wantsPhotography: document.querySelector('input[name="wantsPhotography"]:checked')?.value === 'yes',
+        depositAmount: getDepositState().amount,
+        depositMethod: getDepositState().method,
+        partyTitle: document.getElementById('booking-title').value,
+        requestedDate: document.getElementById('booking-date').value,
+        guestCount: Number(document.getElementById('booking-guests').value),
+        customerNotes: document.getElementById('booking-notes').value
+      };
+    }
+
+    document.getElementById('booking-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = buildBookingPayload();
+      if (!payload) {
+        showToast('يرجى اختيار باقة إيفينت أو الضغط على حجز خاص.', 'error');
+        return;
       }
 
       if (!currentUser || currentUser.role !== 'customer') {
@@ -789,17 +1087,71 @@
       await submitPendingOrFormBooking(payload);
     });
 
+    const bookingPdfBtn = document.getElementById('booking-pdf-btn');
+    if (bookingPdfBtn) {
+      bookingPdfBtn.addEventListener('click', async () => {
+        const payload = buildBookingPayload();
+        if (!payload) {
+          showToast('يرجى اختيار باقة إيفينت أو الضغط على حجز خاص.', 'error');
+          return;
+        }
+        await downloadBookingDraftPdf(payload, bookingPdfBtn);
+      });
+    }
+
+    // The photo input is invisible, so the chosen file name is shown in its place.
+    const regPhotoInput = document.getElementById('reg-photo');
+    const regPhotoName = document.querySelector('[data-file-name-for="reg-photo"]');
+    if (regPhotoInput && regPhotoName) {
+      regPhotoInput.addEventListener('change', () => {
+        const file = regPhotoInput.files && regPhotoInput.files[0];
+        regPhotoName.textContent = file ? 'صورة محددة' : 'لم يتم اختيار صورة';
+        if (file && file.size > 6 * 1024 * 1024) {
+          regPhotoInput.value = '';
+          regPhotoName.textContent = 'لم يتم اختيار صورة';
+          showToast('حجم الصورة أكبر من 6 ميجابايت.', 'error');
+        }
+      });
+    }
+
     document.getElementById('register-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = document.getElementById('reg-error');
       errEl.classList.add('hidden');
+      // Same rules the server applies (services/validation.js); this copy only
+      // decides which message is shown before the request goes out.
+      const rules = window.LayaliValidate;
+      const typedName = document.getElementById('reg-fullname').value.trim();
+      const typedPhone = document.getElementById('reg-phone').value.trim();
+      const typedEmail = document.getElementById('reg-email').value.trim();
+      const showFieldError = (message) => {
+        errEl.textContent = message;
+        errEl.classList.remove('hidden');
+      };
+      if (rules && !rules.isValidFullName(typedName)) return showFieldError(rules.MESSAGES.name);
+      if (rules && !rules.isValidPhone(typedPhone)) return showFieldError(rules.MESSAGES.phone);
+      if (rules && !rules.isValidEmail(typedEmail)) return showFieldError(rules.MESSAGES.email);
       try {
+        let avatarData = '';
+        const photoInput = document.getElementById('reg-photo');
+        const photoFile = photoInput && photoInput.files && photoInput.files[0];
+        if (photoFile) {
+          if (photoFile.size > 6 * 1024 * 1024) throw new Error('حجم الصورة أكبر من 6 ميجابايت.');
+          avatarData = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(photoFile);
+          });
+        }
         const res = await api('/api/auth/register', {
           method: 'POST',
           body: {
-            fullName: document.getElementById('reg-fullname').value,
-            phone: document.getElementById('reg-phone').value,
-            email: document.getElementById('reg-email').value,
+            fullName: typedName,
+            phone: rules ? rules.normalizePhone(typedPhone) : typedPhone,
+            email: typedEmail,
+            gender: document.getElementById('reg-gender').value,
+            avatarData,
             password: document.getElementById('reg-password').value
           }
         });
@@ -824,7 +1176,10 @@
         const res = await api('/api/auth/login', {
           method: 'POST',
           body: {
-            email: document.getElementById('login-email').value,
+            identifier: document.getElementById('login-email').value.trim(),
+            username: document.getElementById('login-email').value.trim(),
+            email: document.getElementById('login-email').value.trim(),
+            mobile: document.getElementById('login-email').value.trim(),
             password: document.getElementById('login-password').value,
             expectedRole: 'customer'
           }
@@ -879,9 +1234,50 @@
       const [meRes] = await Promise.all([api('/api/auth/me'), loadEvents({ append: false })]);
       currentUser = meRes.user && meRes.user.role === 'customer' ? meRes.user : null;
       updateAuthUI();
+      // The site asks a visitor for an account as soon as it opens, so the
+      // navbar no longer carries a login button. Once per browser session, so
+      // closing the dialog does not bring it back on every reload.
+      let alreadyPrompted = false;
+      try {
+        alreadyPrompted = sessionStorage.getItem('ly-auth-prompted') === '1';
+      } catch (err) {
+        alreadyPrompted = false;
+      }
+      if (!currentUser && !alreadyPrompted) {
+        openAuthModal(false);
+      }
     } catch (err) {
       renderEvents(err.message);
       showToast('تعذر تحميل البيانات من الخادم: ' + err.message, 'error');
     }
+  });
+
+  if (window.LayaliTickets) {
+    window.LayaliTickets.mountCustomer('upcoming-parties-list');
+  }
+
+  // A party-offer card on the home page opens the same ticket dialog, priced from
+  // that offer, so the price on the card is the price the customer pays.
+  function offerDataFromCard(card) {
+    const id = card.getAttribute('data-offer-book');
+    const source = window.__layaliOfferData && window.__layaliOfferData.get(id);
+    if (source) return source;
+    const img = card.querySelector('img');
+    return { id, venueName: card.getAttribute('aria-label') || '', imageUrl: img ? img.getAttribute('src') : '' };
+  }
+
+  document.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-offer-book]');
+    if (!card || !window.LayaliTickets) return;
+    event.preventDefault();
+    window.LayaliTickets.openOfferBooking(offerDataFromCard(card));
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const card = event.target.closest && event.target.closest('[data-offer-book]');
+    if (!card || !window.LayaliTickets) return;
+    event.preventDefault();
+    window.LayaliTickets.openOfferBooking(offerDataFromCard(card));
   });
 })();

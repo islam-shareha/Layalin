@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { getPgConfig, getPool, closePool } = require('../db/pool');
-const { initializeDatabase } = require('../db/init');
+const { initTestDatabase } = require('./helpers/init-db');
 const { hashPassword, verifyPassword } = require('../services/auth');
 const {
   buildGuestPassPdf,
@@ -17,11 +17,11 @@ const {
 } = require('../services/pdf');
 const { signCloudinaryParams } = require('../services/cloudinary');
 const { createApp } = require('../server');
-const { encodeCursor } = require('../services/pagination');
+const { encodeCursor, decodeCursor } = require('../services/pagination');
 
 test('hashPassword and verifyPassword validate matching and reject wrong passwords', () => {
   const hash = hashPassword('Layali@Secret123');
-  assert.ok(hash.includes(':'));
+  assert.match(hash, /^\$2[aby]\$/);
   assert.equal(verifyPassword('Layali@Secret123', hash), true);
   assert.equal(verifyPassword('wrong-pass', hash), false);
   assert.equal(verifyPassword('anything', 'malformed'), false);
@@ -219,6 +219,8 @@ test('Express app serves /, /staff, /manager, /vendor/jsQR.js and protects API r
   assert.ok(homeHtml.includes('id="login-email"'));
   assert.equal(homeHtml.includes('id="reg-username"'), false);
   assert.equal(homeHtml.includes('id="login-username"'), false);
+  assert.ok(homeHtml.includes('data-password-reset-open="client"'));
+  assert.ok(homeHtml.includes('نسيت كلمة السر؟'));
   assert.ok(homeHtml.includes('كراسي حرف L'));
   assert.ok(homeHtml.includes('كراسي حرف V'));
   assert.ok(homeHtml.includes('كراسي حرف W'));
@@ -446,7 +448,7 @@ test('API cursor pagination, filtering, summary KPIs, and malformed cursor handl
   const prevDb = process.env.PGDATABASE;
   await closePool();
   process.env.PGDATABASE = 'layali_test';
-  await initializeDatabase();
+  await initTestDatabase();
 
   const pool = getPool();
   const app = createApp();
@@ -472,6 +474,19 @@ test('API cursor pagination, filtering, summary KPIs, and malformed cursor handl
   assert.equal(evPage1.pagination.limit, 2);
   assert.equal(evPage1.pagination.hasMore, true);
   assert.ok(evPage1.pagination.nextCursor);
+
+  const recentPage1Res = await fetch(`${base}/api/events?limit=2&sort=recent`);
+  assert.equal(recentPage1Res.status, 200);
+  const recentPage1 = await recentPage1Res.json();
+  assert.equal(recentPage1.events.length, 2);
+  assert.ok(recentPage1.pagination.hasMore);
+  const recentCursor = decodeCursor(recentPage1.pagination.nextCursor, ['id']);
+  assert.equal(Number(recentCursor.id), Number(recentPage1.events[1].id));
+  assert.ok(Number(recentPage1.events[0].id) > Number(recentPage1.events[1].id));
+  const recentPage2Res = await fetch(`${base}/api/events?limit=2&sort=recent&cursor=${encodeURIComponent(recentPage1.pagination.nextCursor)}`);
+  assert.equal(recentPage2Res.status, 200);
+  const recentPage2 = await recentPage2Res.json();
+  assert.ok(recentPage2.events.every((event) => Number(event.id) < Number(recentPage1.events[1].id)));
 
   const evPage2Res = await fetch(`${base}/api/events?limit=2&cursor=${encodeURIComponent(evPage1.pagination.nextCursor)}`);
   assert.equal(evPage2Res.status, 200);
@@ -502,7 +517,7 @@ test('API cursor pagination, filtering, summary KPIs, and malformed cursor handl
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      fullName: 'اختبار عميل',
+      fullName: 'اختبار عميل تجريبي كامل',
       phone: '01099988877',
       email: `cursor_${uniqueSuffix}@example.com`,
       password: 'Password123!'

@@ -9,18 +9,23 @@
     "test": "node --test tests/*.test.js",
     "test:e2e": "py tests/e2e/test_layali_e2e.py",
     "crm:reminders": "node scripts/crm-reminders.js",
-    "crm:sync": "node scripts/crm-sync.js"
+    "crm:sync": "node scripts/crm-sync.js",
+    "webhook:demo": "node scripts/webhook-demo.js"
   },
   "dependencies": {
     "arabic-persian-reshaper": "^1.0.1",
+    "bcryptjs": "^2.4.3",
     "bidi-js": "^1.0.3",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "jsqr": "^1.4.0",
     "nodemailer": "^10.6.5",
     "pdfkit": "^0.15.1",
     "pg": "^8.13.3",
+    "pino": "^10.4.0",
     "qrcode": "^1.5.4"
   }
 }

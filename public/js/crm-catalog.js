@@ -1,7 +1,9 @@
 (function (root) {
   'use strict';
 
-  const { escapeHtml, formatCurrency, showToast } = root.LayaliUI || {};
+  const escapeHtml = (root.LayaliUI && root.LayaliUI.escapeHtml) || ((value) => String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])));
+  const formatCurrency = (root.LayaliUI && root.LayaliUI.formatCurrency) || ((value) => `${Number(value) || 0} ج.م`);
+  const showToast = (root.LayaliUI && root.LayaliUI.showToast) || (() => {});
 
   // Non-hotel data extracted from Royal Gate Conference & E& Egypt Quotation PDFs + Layalin Cafes
   const PDF_EVENT_CATALOG = {
@@ -260,9 +262,155 @@
     ]
   };
 
-  function initPdfEventPresetBuilder(prefix) {
+
+  // -------------------------------------------------------------------------
+  // Equipment list on the booking form. The manager and the staff keep it
+  // current from the form itself; the customer page only reads it.
+  // -------------------------------------------------------------------------
+  const EQUIP_DIALOG_ID = 'equip-dialog';
+
+  function equipChipHtml(eq, checked, canEdit) {
+    const safeId = `equip-${eq.id}`;
+    return `
+      <div class="pdf-equip-chip" data-eq-chip="${escapeHtml(eq.id)}">
+        <input type="checkbox" id="${escapeHtml(safeId)}" value="${escapeHtml(eq.id)}" ${checked ? 'checked' : ''}>
+        <label for="${escapeHtml(safeId)}" class="pdf-equip-name">${escapeHtml(eq.name)}</label>
+        <strong class="tabular">${formatCurrency(eq.price)}</strong>
+        ${canEdit ? `<button type="button" class="pdf-equip-edit" data-eq-edit="${escapeHtml(eq.id)}">تعديل</button>` : ''}
+      </div>`;
+  }
+
+  function renderEquipBox(box, canEdit, onChange) {
+    const checked = new Set(
+      Array.from(box.querySelectorAll('input[type="checkbox"]:checked')).map((el) => el.value)
+    );
+    box.innerHTML = PDF_EVENT_CATALOG.equipment
+      .map((eq) => equipChipHtml(eq, checked.has(eq.id), canEdit))
+      .join('');
+    box.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        if (typeof onChange === 'function') onChange();
+      });
+    });
+    box.querySelectorAll('[data-eq-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => openEquipDialog(btn.getAttribute('data-eq-edit'), canEdit, canEdit));
+    });
+  }
+
+  function wireEquipBox(box, { canEdit, canEditItems, canDeleteItems, onChange }) {
+    const editable = canEditItems !== false && canEdit !== false;
+    box.__renderEquip = () => renderEquipBox(box, editable, onChange);
+    box.__equipOptions = { canEditItems: editable, canDeleteItems: Boolean(canDeleteItems), onChange };
+    box.__renderEquip();
+  }
+
+  function rerenderEquipLists() {
+    document.querySelectorAll('.pdf-equip-grid').forEach((box) => {
+      if (typeof box.__renderEquip === 'function') box.__renderEquip();
+    });
+  }
+
+  async function fetchEquipmentList() {
+    try {
+      const res = await fetch('/api/event-equipment', { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (items.length === 0) return;
+      PDF_EVENT_CATALOG.equipment = items.map((item) => ({
+        id: item.slug || item.id,
+        name: item.name,
+        price: Number(item.price) || 0
+      }));
+      rerenderEquipLists();
+    } catch (err) {
+      // keep the built-in list if the server cannot be reached
+    }
+  }
+
+  function closeEquipDialog() {
+    const el = document.getElementById(EQUIP_DIALOG_ID);
+    if (el) el.remove();
+  }
+
+  function openEquipDialog(slug, canEdit, canDelete) {
+    closeEquipDialog();
+    const item = slug ? PDF_EVENT_CATALOG.equipment.find((eq) => String(eq.id) === String(slug)) : null;
+    const heading = item ? 'تعديل بند' : 'إضافة بند جديد';
+    const wrap = document.createElement('div');
+    wrap.id = EQUIP_DIALOG_ID;
+    wrap.className = 'modal-backdrop';
+    wrap.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="${heading}">
+        <h3 class="rg-cat-title" style="margin-bottom:10px;">${heading}</h3>
+        <div class="form-group">
+          <label class="form-label" for="equip-name">اسم البند</label>
+          <input class="form-control" id="equip-name" type="text" value="${item ? escapeHtml(item.name) : ''}">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="equip-price">السعر (ج.م)</label>
+          <input class="form-control tabular" id="equip-price" type="number" min="0" step="1" value="${item ? item.price : ''}">
+        </div>
+        <div class="rg-actions" style="margin-top:12px;">
+          <button type="button" class="btn btn-primary btn-sm" id="equip-save">${item ? 'حفظ التعديل' : 'إضافة البند'}</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="equip-cancel">إلغاء</button>
+          ${item && canDelete ? '<button type="button" class="btn btn-secondary btn-sm" id="equip-delete">حذف البند</button>' : ''}
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    const nameEl = wrap.querySelector('#equip-name');
+    if (nameEl) nameEl.focus();
+
+    wrap.querySelector('#equip-cancel').addEventListener('click', closeEquipDialog);
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) closeEquipDialog(); });
+
+    wrap.querySelector('#equip-save').addEventListener('click', async () => {
+      const name = (wrap.querySelector('#equip-name').value || '').trim();
+      const price = Number(wrap.querySelector('#equip-price').value) || 0;
+      if (name.length < 2) { showToast('اكتب اسم البند الأول.', 'error'); return; }
+      try {
+        const res = await fetch(item ? `/api/event-equipment/${encodeURIComponent(item.id)}` : '/api/event-equipment', {
+          method: item ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ name, price })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'مش قادر أحفظ البند.');
+        showToast(item ? 'تم حفظ تعديل البند.' : 'تمت إضافة البند، وهتلاقيه في القائمة على طول.', 'success');
+        closeEquipDialog();
+        await fetchEquipmentList();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    const delBtn = wrap.querySelector('#equip-delete');
+    if (delBtn) {
+      delBtn.addEventListener('click', async () => {
+        try {
+          const res = await fetch(`/api/event-equipment/${encodeURIComponent(item.id)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin'
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'مش قادر أحذف البند.');
+          showToast('تم حذف البند من القائمة.', 'success');
+          closeEquipDialog();
+          await fetchEquipmentList();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+  }
+
+  function initPdfEventPresetBuilder(prefix, options) {
     const container = document.getElementById(`${prefix}-pdf-preset-builder`);
     if (!container) return null;
+    const opts = options || {};
+    const canEditItems = opts.canEditItems !== false;
+    const canDeleteItems = Boolean(opts.canDeleteItems);
 
     let selectedPresetImage = '';
 
@@ -270,8 +418,7 @@
       <div class="pdf-preset-card stack-sm">
         <div class="row-between">
           <div>
-            <strong style="font-size:0.95rem;">مُنشئ المؤتمرات والكافيهات والإيفينتات (من كتالوج الـ PDF)</strong>
-            <div class="muted" style="font-size:0.8rem;">اختر القاعة أو الكافيه والمعدات والضيافة (بدون فنادق) لتعبئة الإيفينت وحساب السعر تلقائياً.</div>
+            <strong style="font-size:0.95rem;">مُنشئ المؤتمرات والكافيهات والإيفينتات</strong>
           </div>
           <span class="badge badge-approved">Conferences &amp; Cafes</span>
         </div>
@@ -310,23 +457,18 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="${prefix}-pdf-meal">وجبات Business Menu (اختياري)</label>
+          <label class="form-label" for="${prefix}-pdf-meal">وجبات Business Menu</label>
           <select class="form-control" id="${prefix}-pdf-meal">
             ${PDF_EVENT_CATALOG.meals.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}${m.pricePerPerson ? ` (${m.pricePerPerson} ج.م/فرد)` : ''}</option>`).join('')}
           </select>
         </div>
 
         <div class="form-group">
-          <span class="form-label">معدات وتجهيزات المؤتمر / الإيفينت (حسب قائمة الأسعار)</span>
-          <div class="pdf-equip-grid" id="${prefix}-pdf-equip-list">
-            ${PDF_EVENT_CATALOG.equipment.map((eq) => `
-              <label class="pdf-equip-chip">
-                <input type="checkbox" value="${eq.id}">
-                <span>${escapeHtml(eq.name)}</span>
-                <strong class="tabular">${formatCurrency(eq.price)}</strong>
-              </label>
-            `).join('')}
+          <div class="row-between" style="align-items:center;margin-bottom:6px;">
+            <span class="form-label" style="margin:0;">معدات وتجهيزات المؤتمر / الإيفينت (حسب قائمة الأسعار)</span>
+            ${canEditItems ? `<button type="button" class="btn btn-secondary btn-sm" id="${prefix}-pdf-equip-add">إضافة بند</button>` : ''}
           </div>
+          <div class="pdf-equip-grid" id="${prefix}-pdf-equip-list"></div>
         </div>
 
         <div class="row-between card-subtle" style="padding:10px 14px;">
@@ -345,12 +487,84 @@
     const cbSel = document.getElementById(`${prefix}-pdf-coffeebreak`);
     const mealSel = document.getElementById(`${prefix}-pdf-meal`);
     const equipBox = document.getElementById(`${prefix}-pdf-equip-list`);
+    wireEquipBox(equipBox, {
+      canEditItems,
+      canDeleteItems,
+      onChange: () => {
+        if (typeof opts.onChange === 'function') opts.onChange();
+      }
+    });
+    const equipAdd = document.getElementById(`${prefix}-pdf-equip-add`);
+    if (equipAdd) {
+      equipAdd.addEventListener('click', () => openEquipDialog(null, canEditItems, canDeleteItems));
+    }
     const summaryEl = document.getElementById(`${prefix}-pdf-summary-line`);
     const totalEl = document.getElementById(`${prefix}-pdf-total-preview`);
     const applyBtn = document.getElementById(`${prefix}-apply-pdf-btn`);
 
+    // The venue options are the manager's list from the database; the printed
+    // Royal Gate catalogue above stays as the fallback and still supplies the
+    // size, notes and photo for the venues it knows.
+    let liveVenues = null;
+
+    function staticVenue(name) {
+      return PDF_EVENT_CATALOG.venues.find((v) => v.name === name) || null;
+    }
+
+    function venueForValue(value) {
+      if (liveVenues) {
+        const row = liveVenues.find((v) => String(v.name) === String(value));
+        if (row) {
+          const base = staticVenue(row.name) || {};
+          const half = Number(row.price_half) || 0;
+          const full = Number(row.price_full) || 0;
+          const pick = (v, fallback) => (v === null || v === undefined ? fallback : Number(v) || 0);
+          return {
+            id: row.id,
+            name: row.name,
+            category: base.category || 'مؤتمرات واجتماعات',
+            size: base.size || '',
+            capacity: Number(row.capacity) || Number(base.capacity) || 0,
+            chairsDefault: Number(base.chairsDefault) || Number(row.capacity) || 0,
+            capacities: base.capacities || {},
+            halfDay: half,
+            fullDay: full,
+            pkg450Half: pick(row.pkg450_half, half),
+            pkg450Full: pick(row.pkg450_full, full),
+            pkg650Half: pick(row.pkg650_half, half),
+            pkg650Full: pick(row.pkg650_full, full),
+            notes: base.notes || '',
+            image: base.image || ''
+          };
+        }
+      }
+      return PDF_EVENT_CATALOG.venues.find((v) => v.id === value) || PDF_EVENT_CATALOG.venues[0];
+    }
+
+    async function loadLiveVenues() {
+      if (!venueSel) return;
+      try {
+        const res = await fetch('/api/venues', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = data && Array.isArray(data.venues) ? data.venues : [];
+        if (!list.length) return;
+        liveVenues = list;
+        const keep = venueSel.value;
+        venueSel.innerHTML = list.map((v) => {
+          const name = String(v.name || '');
+          const cap = Number(v.capacity) > 0 ? ` (${Number(v.capacity)} فرد)` : '';
+          return `<option value="${escapeHtml(name)}">${escapeHtml(name + cap)}</option>`;
+        }).join('');
+        if (keep && list.some((v) => String(v.name) === keep)) venueSel.value = keep;
+        updatePreview();
+      } catch (_err) {
+        // keep the printed catalogue list
+      }
+    }
+
     function computeState() {
-      const venue = PDF_EVENT_CATALOG.venues.find((v) => v.id === venueSel.value) || PDF_EVENT_CATALOG.venues[0];
+      const venue = venueForValue(venueSel.value);
       const durKey = durSel.value;
       const isFull = durKey.startsWith('full_');
       const pkgRate = durKey.endsWith('_450') ? 450 : durKey.endsWith('_650') ? 650 : 0;
@@ -405,6 +619,7 @@
       el.addEventListener('change', updatePreview);
       el.addEventListener('input', updatePreview);
     });
+    loadLiveVenues();
     equipBox.addEventListener('change', updatePreview);
 
     applyBtn.addEventListener('click', () => {
@@ -531,7 +746,7 @@
       const actionCell = isManager
         ? `
           <div style="display:flex; gap:4px; flex-wrap:nowrap;">
-            <a class="btn btn-primary btn-xs crm-pdf-btn" href="/api/crm/tasks/${t.id}/summary-pdf">PDF إنجليزي</a>
+            <a class="btn btn-primary btn-xs crm-pdf-btn" href="/api/crm/tasks/${t.id}/summary-pdf">تحميل PDF</a>
             <button type="button" class="btn btn-secondary btn-xs crm-edit-btn" data-task-id="${t.id}">تعديل</button>
             <button type="button" class="btn btn-danger btn-xs crm-delete-btn" data-task-id="${t.id}">حذف</button>
           </div>
@@ -555,8 +770,7 @@
           <td style="text-align:center;">${t.approved_by_management ? '<span class="badge badge-approved">معتمد ✓</span>' : '<span class="badge badge-review">معلق</span>'}</td>
           <td class="tabular" style="text-align:center;">${Number(t.meetings_count || 0)}</td>
           <td>${crmStatusBadge(t.status)}<div style="margin-top:4px;">${crmPriorityBadge(t.priority)}</div></td>
-          <td>${escapeHtml(t.partner_1 || '-')}</td>
-          <td>${escapeHtml(t.partner_2 || '-')}</td>
+          <td>${escapeHtml([t.partner_1, t.partner_2].filter(Boolean).join(' · ') || '-')}</td>
           ${weekCells}
           <td>${actionCell}</td>
         </tr>
@@ -581,8 +795,7 @@
               <th rowspan="2">APPROVED</th>
               <th rowspan="2">MEETINGS</th>
               <th rowspan="2">STATUS</th>
-              <th rowspan="2">REF / EQUIP 1</th>
-              <th rowspan="2">REF / EQUIP 2</th>
+              <th rowspan="2">التجهيزات المطلوبة</th>
               ${weekHeaders}
               <th rowspan="2">ACTIONS</th>
             </tr>
@@ -644,8 +857,7 @@
               <span class="crm-detail-chip">التصنيف: ${escapeHtml(t.category || 'غير مصنف')}</span>
               <span class="crm-detail-chip">${t.approved_by_management ? 'معتمد من الإدارة' : 'بانتظار اعتماد الإدارة'}</span>
               ${t.last_comment ? `<p><strong>آخر ملاحظة:</strong> ${escapeHtml(t.last_comment)}</p>` : ''}
-              ${t.partner_1 ? `<span class="crm-detail-chip">مرجع 1: ${escapeHtml(t.partner_1)}</span>` : ''}
-              ${t.partner_2 ? `<span class="crm-detail-chip">مرجع 2: ${escapeHtml(t.partner_2)}</span>` : ''}
+              ${(t.partner_1 || t.partner_2) ? `<span class="crm-detail-chip">التجهيزات المطلوبة: ${escapeHtml([t.partner_1, t.partner_2].filter(Boolean).join(' · '))}</span>` : ''}
               ${weekEntries}
             </div>
           </details>
@@ -844,17 +1056,14 @@
     });
   }
 
-  function mountCustomPdfExtras({ containerId, prefix, onChange }) {
+  function mountCustomPdfExtras({ containerId, prefix, onChange, canEditItems, canDeleteItems }) {
     const container = document.getElementById(containerId);
     if (!container) return null;
+    const editItems = canEditItems !== false;
+    const deleteItems = Boolean(canDeleteItems);
 
     container.innerHTML = `
       <div class="pdf-preset-card stack-sm" style="margin-top:8px;">
-        <div class="row-between">
-          <strong style="font-size:0.88rem;">تجهيزات المؤتمرات والكافيهات والضيافة (من كتالوج الـ PDF)</strong>
-          <span class="badge badge-orange">Conferences &amp; Cafes</span>
-        </div>
-
         <div class="form-grid">
           <div class="form-group">
             <label class="form-label" for="${prefix}-custom-duration">المدة وباقة المؤتمر</label>
@@ -876,23 +1085,18 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="${prefix}-custom-meal">وجبات Business Menu (اختياري)</label>
+          <label class="form-label" for="${prefix}-custom-meal">وجبات Business Menu</label>
           <select class="form-control" id="${prefix}-custom-meal">
             ${PDF_EVENT_CATALOG.meals.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}${m.pricePerPerson ? ` (${m.pricePerPerson} ج.م/فرد)` : ''}</option>`).join('')}
           </select>
         </div>
 
         <div class="form-group">
-          <span class="form-label">معدات وتجهيزات المؤتمر / الإيفينت (حسب قائمة الأسعار)</span>
-          <div class="pdf-equip-grid" id="${prefix}-custom-equip-list">
-            ${PDF_EVENT_CATALOG.equipment.map((eq) => `
-              <label class="pdf-equip-chip">
-                <input type="checkbox" value="${eq.id}">
-                <span>${escapeHtml(eq.name)}</span>
-                <strong class="tabular">${formatCurrency(eq.price)}</strong>
-              </label>
-            `).join('')}
+          <div class="row-between" style="align-items:center;margin-bottom:6px;">
+            <span class="form-label" style="margin:0;">معدات وتجهيزات المؤتمر / الإيفينت (حسب قائمة الأسعار)</span>
+            ${editItems ? `<button type="button" class="btn btn-secondary btn-sm" id="${prefix}-custom-equip-add">إضافة بند</button>` : ''}
           </div>
+          <div class="pdf-equip-grid" id="${prefix}-custom-equip-list"></div>
         </div>
       </div>
     `;
@@ -902,7 +1106,19 @@
     const mealSel = document.getElementById(`${prefix}-custom-meal`);
     const equipBox = document.getElementById(`${prefix}-custom-equip-list`);
 
-    [durSel, cbSel, mealSel, equipBox].forEach((el) => {
+    wireEquipBox(equipBox, {
+      canEditItems: editItems,
+      canDeleteItems: deleteItems,
+      onChange: () => {
+        if (typeof onChange === 'function') onChange();
+      }
+    });
+    const equipAdd = document.getElementById(`${prefix}-custom-equip-add`);
+    if (equipAdd) {
+      equipAdd.addEventListener('click', () => openEquipDialog(null, editItems, deleteItems));
+    }
+
+    [durSel, cbSel, mealSel].forEach((el) => {
       if (el) el.addEventListener('change', () => {
         if (typeof onChange === 'function') onChange();
       });
@@ -950,8 +1166,15 @@
     return { getState };
   }
 
+  if (typeof document !== 'undefined') {
+    const bootEquipment = () => { fetchEquipmentList(); };
+    if (document.readyState === 'complete') bootEquipment();
+    else window.addEventListener('load', bootEquipment);
+  }
+
   root.LayaliCRM = {
     PDF_EVENT_CATALOG,
+    refreshEquipmentList: fetchEquipmentList,
     initPdfEventPresetBuilder,
     mountCustomPdfExtras,
     crmStatusBadge,

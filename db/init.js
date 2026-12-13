@@ -10,7 +10,7 @@ const { hashPassword } = require('../services/auth');
 
 const SEED_EVENTS = [
   {
-    title: 'باقة الزفاف)',
+    title: 'باقة الزفاف',
     category: 'زفاف',
     venue_name: ' قاعة جراند ستار -اسيوط',
     capacity: 350,
@@ -22,7 +22,7 @@ const SEED_EVENTS = [
     image_url: '/photos/Screenshot 2026-12-03 182447.png'
   },
   {
-    title: 'باقة الخطوبة  JBL)',
+    title: 'باقة الخطوبة JBL',
     category: 'خطوبة',
     venue_name: 'هابي دولفين —اسيوط',
     capacity: 150,
@@ -46,7 +46,7 @@ const SEED_EVENTS = [
     image_url: '/photos/Screenshot 2026-12-03 182858.png'
   },
   {
-    title: 'باقة السهرة )',
+    title: 'باقة السهرة',
     category: 'vip/عيد الميلاد',
     venue_name: 'aligria cafe-اسيوط',
     capacity: 80,
@@ -67,7 +67,16 @@ async function ensureDatabaseExists() {
     const check = await adminClient.query('SELECT 1 FROM pg_database WHERE datname = $1', [targetDb]);
     if (check.rowCount === 0) {
       const safeIdent = `"${targetDb.replace(/"/g, '""')}"`;
-      await adminClient.query(`CREATE DATABASE ${safeIdent} WITH ENCODING 'UTF8'`);
+      try {
+        await adminClient.query(`CREATE DATABASE ${safeIdent} WITH ENCODING 'UTF8'`);
+      } catch (err) {
+        // Another process created it between the check and the CREATE. Postgres
+        // reports that as 42P04 (duplicate_database) or as the unique violation
+        // on pg_database_datname_index, depending on which check loses the race.
+        const lostRace = err.code === '42P04'
+          || (err.code === '23505' && String(err.message || '').includes('pg_database_datname_index'));
+        if (!lostRace) throw err;
+      }
     }
   } finally {
     await adminClient.end();
@@ -94,9 +103,12 @@ async function seedDefaults(pool) {
       [acc.username]
     );
     if (existing.rowCount > 0) {
+      // The name belongs to the account holder: it is seeded once, then only the
+      // manager's own rename may change it. Rewriting it on every boot is what
+      // made a renamed account fall back to the .env name after a restart.
       await pool.query(
-        'UPDATE users SET username = $1, password_hash = $2, full_name = $3, role = $4 WHERE id = $5',
-        [acc.username, hashPassword(acc.password), acc.fullName, acc.role, existing.rows[0].id]
+        'UPDATE users SET username = $1, password_hash = $2, role = $3 WHERE id = $4',
+        [acc.username, hashPassword(acc.password), acc.role, existing.rows[0].id]
       );
     } else {
       const legacy = await pool.query(
@@ -237,16 +249,67 @@ async function seedDefaults(pool) {
   }
 }
 
+// Every process that boots the app runs the schema DDL. Two of them at once
+// (two app instances, or Node's test runner loading two files in parallel) take
+// conflicting locks and one dies with a deadlock. One cluster-wide advisory
+// lock makes the second process wait for the first instead.
+const INIT_LOCK_KEY = 872014001;
+
+async function withInitLock(work) {
+  // The lock is held on the maintenance connection, because the application
+  // database may not exist yet when initialisation starts.
+  const client = new Client(getPgConfig('postgres'));
+  await client.connect();
+  let locked = false;
+  try {
+    // The pool caps statements at 15s; a lock wait must be allowed to outlast that.
+    await client.query('SET statement_timeout = 120000');
+    await client.query('SELECT pg_advisory_lock($1)', [INIT_LOCK_KEY]);
+    locked = true;
+    return await work();
+  } finally {
+    if (locked) {
+      try {
+        await client.query('SELECT pg_advisory_unlock($1)', [INIT_LOCK_KEY]);
+      } catch (_err) {
+        // The connection is going away, which releases the lock anyway.
+      }
+    }
+    try {
+      await client.end();
+    } catch (_err) {
+      // Already closed.
+    }
+  }
+}
+
 async function initializeDatabase() {
-  await ensureDatabaseExists();
+  // Creating the database and running the schema are one critical section: two
+  // processes racing on either one is what produced the 40P01 deadlock.
+  return withInitLock(async () => {
+    await ensureDatabaseExists();
+    return runSchemaAndSeed();
+  });
+}
+
+async function runSchemaAndSeed() {
   const pool = getPool();
   const schemaPath = path.join(__dirname, 'schema.sql');
   const schemaSql = fs.readFileSync(schemaPath, 'utf8');
   await pool.query(schemaSql);
+  const quoteOrdersMigrationPath = path.join(__dirname, 'migrations', '2026-12-12-rg-quote-orders.sql');
+  await pool.query(fs.readFileSync(quoteOrdersMigrationPath, 'utf8'));
+  const businessFeaturesMigrationPath = path.join(__dirname, 'migrations', '2026-12-13-business-features.sql');
+  await pool.query(fs.readFileSync(businessFeaturesMigrationPath, 'utf8'));
+  const auditLogsMigrationPath = path.join(__dirname, 'migrations', '2026-12-13-audit-logs.sql');
+  await pool.query(fs.readFileSync(auditLogsMigrationPath, 'utf8'));
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS email text NOT NULL DEFAULT ''");
   await pool.query(
     "CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique_idx ON users (LOWER(email)) WHERE email IS NOT NULL AND email <> ''"
   );
+  await pool.query(`CREATE TABLE IF NOT EXISTS password_reset_tokens (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE, code_hash text NOT NULL, expires_at timestamptz NOT NULL, attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0), created_at timestamptz NOT NULL DEFAULT now(), used_at timestamptz)`);
+  await pool.query('CREATE INDEX IF NOT EXISTS password_reset_tokens_user_latest_idx ON password_reset_tokens (user_id, created_at DESC, id DESC)');
+  await pool.query(`CREATE TABLE IF NOT EXISTS password_reset_rate_limits (bucket_hash text PRIMARY KEY, window_started_at timestamptz NOT NULL DEFAULT now(), request_count integer NOT NULL DEFAULT 0 CHECK (request_count >= 0))`);
   await pool.query("ALTER TABLE events ADD COLUMN IF NOT EXISTS image_url text NOT NULL DEFAULT ''");
   await pool.query('ALTER TABLE events ADD COLUMN IF NOT EXISTS chairs_count integer NOT NULL DEFAULT 0');
   await pool.query('ALTER TABLE events ADD COLUMN IF NOT EXISTS photography_price numeric(10, 2) NOT NULL DEFAULT 2000');
@@ -269,6 +332,14 @@ async function initializeDatabase() {
   await pool.query("CREATE INDEX IF NOT EXISTS bookings_decided_cursor_idx ON bookings ((COALESCE(decided_at, '1970-01-01T00:00:00Z'::timestamptz)) DESC, id DESC)");
   await pool.query('CREATE INDEX IF NOT EXISTS guest_passes_booking_id_desc_idx ON guest_passes (booking_id, id DESC)');
   await pool.query('CREATE INDEX IF NOT EXISTS notifications_user_cursor_idx ON notifications (user_id, created_at DESC, id DESC)');
+  await pool.query(`CREATE TABLE IF NOT EXISTS rg_published_packages (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    package_id INT NOT NULL UNIQUE REFERENCES rg_packages(id) ON DELETE CASCADE,
+    event_id BIGINT NOT NULL UNIQUE REFERENCES events(id) ON DELETE CASCADE,
+    created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`);
   await pool.query("CREATE INDEX IF NOT EXISTS crm_tasks_cursor_idx ON crm_tasks ((COALESCE(scheduled_date, DATE '9999-12-31')) ASC, id DESC)");
   await pool.query(`
     INSERT INTO saved_email_contacts (email, contact_name, last_sent_at)
@@ -287,11 +358,11 @@ async function initializeDatabase() {
 if (require.main === module) {
   initializeDatabase()
     .then(() => {
-      console.log(`Database "${process.env.PGDATABASE || 'ليالي'}" initialized successfully.`);
+      console.log('Database initialized successfully.');
       process.exit(0);
     })
     .catch((err) => {
-      console.error('Database initialization failed:', err.message);
+      console.error('Database initialization failed:', err && (err.code || 'unexpected error'));
       process.exit(1);
     });
 }
@@ -299,5 +370,7 @@ if (require.main === module) {
 module.exports = {
   initializeDatabase,
   ensureDatabaseExists,
-  seedDefaults
+  seedDefaults,
+  withInitLock,
+  INIT_LOCK_KEY
 };

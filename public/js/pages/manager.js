@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { escapeHtml, formatCurrency, formatDateTime, statusBadge, showToast, api, triggerPdfDownload, initPackageOfferForm, initEmailSenderPanel, fetchAllEvents, renderLoadMoreControl } = window.LayaliUI;
+  const { escapeHtml, formatCurrency, formatDateTime, statusBadge, showToast, api, triggerPdfDownload, downloadBookingDraftPdf, initPackageOfferForm, initEmailSenderPanel, fetchAllEvents, renderLoadMoreControl, loadPriceSettings, getPriceSettings, loadVenueOptions, confirmDialog } = window.LayaliUI;
 
   const CUSTOM_VENUE_META = {
     Alegria: { price: 8000, image: '/photos/Screenshot 2026-12-03 182709.png' },
@@ -9,18 +9,16 @@
     'Happy Dolphin': { price: 9000, image: '/photos/HappyDolphen1.jpg' }
   };
 
+  // Prices come from the manager settings (the same rows the server charges).
   const CHAIR_STYLE_META = {
-    'كراسي شيفاري ذهبي': { price: 60, image: '/images/chair-chiavari-gold.jpg' },
-    'كراسي أبيض مبطن': { price: 50, image: '/images/chair-white-padded.jpg' },
-    'كراسي VIP لاونج': { price: 85, image: '/images/chair-vip-lounge.jpg' },
-    'كراسي مسرح / مؤتمرات': { price: 40, image: '/images/chair-theater.jpg' },
-    'كراسي حرف L': { price: 65, image: '/images/chair-shape-l.jpg' },
-    'كراسي حرف V': { price: 65, image: '/images/chair-shape-v.jpg' },
-    'كراسي حرف W': { price: 70, image: '/images/chair-shape-w.jpg' }
+    'كراسي شيفاري ذهبي': { image: '/images/chair-chiavari-gold.jpg' },
+    'كراسي أبيض مبطن': { image: '/images/chair-white-padded.jpg' },
+    'كراسي VIP لاونج': { image: '/images/chair-vip-lounge.jpg' },
+    'كراسي مسرح / مؤتمرات': { image: '/images/chair-theater.jpg' },
+    'كراسي حرف L': { image: '/images/chair-shape-l.jpg' },
+    'كراسي حرف V': { image: '/images/chair-shape-v.jpg' },
+    'كراسي حرف W': { image: '/images/chair-shape-w.jpg' }
   };
-
-  const SOUND_SYSTEM_UNIT_PRICE = 2500;
-  const PHOTOGRAPHY_DEFAULT_PRICE = 2000;
 
   let allBookings = [];
   let bookingsNextCursor = null;
@@ -42,6 +40,9 @@
   let mgrBookingMode = 'package';
   let mgrCustomPdfExtrasCtrl = null;
   let mgrEmailCtrl = null;
+  let mgrRgCtrl = null;
+  let mgrRegisterCtrl = null;
+  let mgrPartyOffersCtrl = null;
 
   async function loadNotifications() {
     const container = document.getElementById('mgr-notifications');
@@ -65,6 +66,19 @@
     }
   }
 
+  // Chair styles with their prices, straight from the manager settings.
+  function renderMgrChairOptions() {
+    const select = document.getElementById('mgr-chair-style');
+    if (!select) return;
+    const prices = getPriceSettings();
+    const current = select.value;
+    select.innerHTML = Object.keys(prices.chairs).map((style) => {
+      const price = prices.chairs[style] != null ? prices.chairs[style] : 0;
+      return `<option value="${escapeHtml(style)}">${escapeHtml(style)} — ${formatCurrency(price)}</option>`;
+    }).join('');
+    if (current && prices.chairs[current] != null) select.value = current;
+  }
+
   function updateMgrBookingPreview() {
     const priceEl = document.getElementById('mgr-booking-price-preview');
     const wantsPhotography = document.querySelector('input[name="mgrWantsPhotography"]:checked')?.value === 'yes';
@@ -73,8 +87,8 @@
     if (mgrBookingMode === 'package') {
       const evId = Number(document.getElementById('mgr-event-select').value);
       const ev = allEvents.find((e) => Number(e.id) === evId);
-      const photoUnit = ev && ev.photography_price != null ? Number(ev.photography_price) : PHOTOGRAPHY_DEFAULT_PRICE;
-      if (photoLabel) photoLabel.textContent = `(+${formatCurrency(photoUnit)})`;
+      const photoUnit = ev && ev.photography_price != null ? Number(ev.photography_price) : getPriceSettings().photography;
+      if (photoLabel) photoLabel.textContent = `(${formatCurrency(photoUnit)})`;
       const basePrice = ev ? Number(ev.price) : 0;
       priceEl.textContent = formatCurrency(basePrice + (wantsPhotography ? photoUnit : 0));
       const previewImg = document.getElementById('mgr-selected-pkg-img');
@@ -92,7 +106,9 @@
       });
       return;
     }
-    const venue = document.getElementById('mgr-custom-venue').value || 'Alegria';
+    const venue = document.getElementById('mgr-custom-venue').value
+      || (document.getElementById('mgr-custom-venue').options[0] || {}).value
+      || '';
     const wantsChairs = document.querySelector('input[name="mgrWantsChairs"]:checked')?.value === 'yes';
     const chairStyle = document.getElementById('mgr-chair-style').value;
     const chairsCount = wantsChairs ? Math.max(1, Number(document.getElementById('mgr-chairs-count').value || 1)) : 0;
@@ -113,14 +129,20 @@
     const chairOverlay = document.getElementById('mgr-chair-style-name-overlay');
     if (chairImg) chairImg.src = chairMeta.image;
     if (chairOverlay) chairOverlay.textContent = chairStyle;
-    if (photoLabel) photoLabel.textContent = `(+${formatCurrency(PHOTOGRAPHY_DEFAULT_PRICE)})`;
+    const prices = getPriceSettings();
+    const chairUnitPrice = prices.chairs[chairStyle] != null ? prices.chairs[chairStyle] : 0;
+    if (photoLabel) photoLabel.textContent = `(${formatCurrency(prices.photography)})`;
+    const chairPriceLabel = document.getElementById('mgr-chair-price-label');
+    if (chairPriceLabel) chairPriceLabel.textContent = `(${formatCurrency(chairUnitPrice)} للكرسي)`;
+    const soundUnitLabel = document.getElementById('mgr-sound-unit-label');
+    if (soundUnitLabel) soundUnitLabel.textContent = `(${formatCurrency(prices.soundSystem)} للواحد)`;
 
     const total =
       baseVenuePrice +
       (pdfExtras ? pdfExtras.extrasPrice : 0) +
-      (wantsChairs ? chairsCount * chairMeta.price : 0) +
-      (wantsSound ? soundCount * SOUND_SYSTEM_UNIT_PRICE : 0) +
-      (wantsPhotography ? PHOTOGRAPHY_DEFAULT_PRICE : 0);
+      (wantsChairs ? chairsCount * chairUnitPrice : 0) +
+      (wantsSound ? soundCount * prices.soundSystem : 0) +
+      (wantsPhotography ? prices.photography : 0);
     priceEl.textContent = formatCurrency(total);
   }
 
@@ -177,11 +199,24 @@
     try {
       const data = await api('/api/manager/staff');
       const staff = data.staff || [];
-      if (staff.length === 0) {
-        container.innerHTML = `<div class="muted">لا يوجد موظفون مسجلون حالياً.</div>`;
-        return;
-      }
-      container.innerHTML = staff.map((s) => `
+      const manager = data.manager || null;
+
+      const managerBlock = manager ? `
+        <div class="order-item stack-sm">
+          <div class="row-between">
+            <div>
+              <strong>${escapeHtml(manager.full_name || manager.username)}</strong>
+              <span class="muted tabular">(@${escapeHtml(manager.username)})</span>
+            </div>
+            <span class="badge">حسابك</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input class="form-control" id="manager-own-name" type="text" value="${escapeHtml(manager.full_name || '')}" style="flex:1; min-width:170px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="save-manager-name-btn">تعديل اسمي</button>
+          </div>
+        </div>` : '';
+
+      const staffBlocks = staff.map((s) => `
         <div class="order-item stack-sm">
           <div class="row-between">
             <div>
@@ -191,11 +226,53 @@
             <span class="badge badge-staff">${escapeHtml(s.phone || 'بدون هاتف')}</span>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <input class="form-control" id="staff-new-pass-${s.id}" type="password" minlength="4" placeholder="كلمة السر الجديدة (4 أحرف+)" style="flex:1; min-width:170px;">
+            <input class="form-control" id="staff-name-${s.id}" type="text" value="${escapeHtml(s.full_name || '')}" style="flex:1; min-width:170px;">
+            <button type="button" class="btn btn-secondary btn-sm rename-staff-btn" data-id="${s.id}">تعديل الاسم</button>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input class="form-control" id="staff-new-pass-${s.id}" type="password" minlength="8" placeholder="كلمة السر الجديدة (8 خانات+)" style="flex:1; min-width:170px;">
             <button type="button" class="btn btn-secondary btn-sm change-staff-pass-btn" data-id="${s.id}">تغيير كلمة السر</button>
           </div>
         </div>
       `).join('');
+
+      container.innerHTML = managerBlock
+        + (staff.length ? staffBlocks : '<div class="muted">لا يوجد موظفون مسجلون حالياً.</div>');
+
+      const managerSaveBtn = document.getElementById('save-manager-name-btn');
+      if (managerSaveBtn) {
+        managerSaveBtn.addEventListener('click', async () => {
+          const nameInput = document.getElementById('manager-own-name');
+          try {
+            const res = await api('/api/manager/profile/name', {
+              method: 'PATCH',
+              body: { fullName: nameInput.value }
+            });
+            applyUserLabel(res.manager.full_name || res.manager.username, res.manager.username);
+            showToast('تم تحديث اسمك، والاسم الجديد هيظهر في التقارير وملفات PDF.', 'success');
+            await loadStaffList();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      }
+
+      container.querySelectorAll('.rename-staff-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = Number(btn.getAttribute('data-id'));
+          const nameInput = document.getElementById(`staff-name-${id}`);
+          try {
+            await api(`/api/manager/staff/${id}/name`, {
+              method: 'PATCH',
+              body: { fullName: nameInput.value }
+            });
+            showToast('تم تحديث اسم الموظف.', 'success');
+            await loadStaffList();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      });
 
       container.querySelectorAll('.change-staff-pass-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -324,7 +401,7 @@
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
           <button type="button" class="btn btn-primary decide-btn" data-id="${b.id}" data-decision="approved">قبول الحفلة وإرسال إشعار</button>
           <button type="button" class="btn btn-danger decide-btn" data-id="${b.id}" data-decision="rejected">رفض الحفلة</button>
-          <a class="btn btn-secondary" href="/api/bookings/${b.id}/summary-pdf">ملخص PDF إنجليزي</a>
+          <a class="btn btn-secondary" href="/api/bookings/${b.id}/summary-pdf">تحميل PDF</a>
           ${b.decided_at ? `<span class="muted tabular" style="font-size:0.82rem; align-self:center;">آخر قرار: ${formatDateTime(b.decided_at)}</span>` : ''}
         </div>
       </article>
@@ -438,7 +515,7 @@
     if (assignSel) {
       const prev = assignSel.value;
       assignSel.innerHTML = allCrmStaff.length > 0
-        ? allCrmStaff.map((s) => `<option value="${s.id}">${escapeHtml(s.full_name)} (@${escapeHtml(s.username)})</option>`).join('')
+        ? allCrmStaff.map((s) => `<option value="${s.id}">${escapeHtml(s.username)}</option>`).join('')
         : `<option value="">لا يوجد موظفون — أضف موظفاً أولاً</option>`;
       if (prev && allCrmStaff.some((s) => String(s.id) === String(prev))) {
         assignSel.value = prev;
@@ -453,6 +530,7 @@
   }
 
   const CRM_VENUES_KEY = 'layali_crm_custom_venues_v1';
+  const CRM_VENUES_SEEDED_KEY = 'layali_crm_custom_venues_seeded_v1';
 
   function loadCrmWorkplaceOptions() {
     const sel = document.getElementById('mgr-crm-workplace');
@@ -470,7 +548,23 @@
     } catch (_err) {
       // ignore
     }
-    const allNames = Array.from(new Set([...baseVenues, 'قاعة جراند ستار - أسيوط', ...extra]));
+    const allNames = (() => {
+      let seeded = false;
+      try {
+        seeded = localStorage.getItem(CRM_VENUES_SEEDED_KEY) === '1';
+      } catch (_err) {
+        seeded = false;
+      }
+      if (seeded && extra.length > 0) return extra;
+      const merged = Array.from(new Set([...extra, ...baseVenues, 'قاعة جراند ستار - أسيوط']));
+      try {
+        localStorage.setItem(CRM_VENUES_KEY, JSON.stringify(merged));
+        localStorage.setItem(CRM_VENUES_SEEDED_KEY, '1');
+      } catch (_err) {
+        // ignore
+      }
+      return merged;
+    })();
     const prev = sel.value;
     sel.innerHTML = allNames.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
     if (prev && allNames.includes(prev)) sel.value = prev;
@@ -557,8 +651,7 @@
     setSelectedCrmTime(t.scheduled_time || '');
     document.getElementById('mgr-crm-priority').value = t.priority || 'normal';
     document.getElementById('mgr-crm-status').value = t.status || 'pending';
-    document.getElementById('mgr-crm-partner1').value = t.partner_1 || '';
-    document.getElementById('mgr-crm-partner2').value = t.partner_2 || '';
+    document.getElementById('mgr-crm-partner1').value = [t.partner_1, t.partner_2].filter(Boolean).join(' · ');
     document.getElementById('mgr-crm-approved').checked = Boolean(t.approved_by_management);
     document.getElementById('mgr-crm-form-title').textContent = `تعديل مهمة CRM (${t.customer_code})`;
     document.getElementById('mgr-crm-submit-btn').textContent = 'حفظ تعديلات المهمة';
@@ -598,7 +691,7 @@
       wrap.querySelectorAll('.crm-delete-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const id = Number(btn.getAttribute('data-task-id'));
-          if (!window.confirm('هل تريد حذف سجل الـ CRM هذه نهائياً؟')) return;
+          if (!(await confirmDialog({ message: 'هل تريد حذف سجل الـ CRM هذه نهائياً؟', danger: true }))) return;
           try {
             await api(`/api/crm/tasks/${id}`, { method: 'DELETE' });
             showToast('تم حذف سجل الـ CRM.', 'info');
@@ -689,6 +782,15 @@
   let mgrCustomers = [];
   let mgrCustomersHasMore = false;
   let mgrActiveCustomerId = null;
+
+  function crmDeleteErrorMessage(err, subject) {
+    const prefix = subject || 'حذف ملف العميل';
+    if (err && err.message === 'الصفحة المطلوبة غير موجودة.') {
+      return `تعذر ${prefix}: مسار الحذف غير متاح على الخادم. لم يتأكد حذف أي بيانات.`;
+    }
+    const detail = err && err.message ? err.message : 'حدث خطأ غير معروف';
+    return `تعذر ${prefix}: ${detail}`;
+  }
 
   const REMINDER_KIND_LABEL = {
     pre_event: 'قبل الحفلة بيوم',
@@ -797,6 +899,7 @@
         : query;
       const params = new URLSearchParams();
       if (q) params.set('q', q);
+      if (document.getElementById('mgr-customer-orphans-only')?.checked) params.set('orphansOnly', 'true');
       params.set('limit', '20');
       const data = await api(`/api/crm/customers?${params.toString()}`);
       mgrCustomers = data.customers || [];
@@ -826,7 +929,8 @@
               <th>إجمالي التعاقدات</th>
               <th>المحصّل</th>
               <th>المتبقي</th>
-              <th></th>
+              <th>الحساب</th>
+              <th>إجراء</th>
             </tr>
           </thead>
           <tbody>
@@ -839,7 +943,8 @@
                 <td class="tabular">${formatCurrency(c.total_value)}</td>
                 <td class="tabular" style="color:var(--status-approved);">${formatCurrency(c.paid_value)}</td>
                 <td class="tabular" style="color:var(--accent-primary);">${formatCurrency(c.remaining_value)}</td>
-                <td><button type="button" class="btn btn-secondary btn-xs customer-open-btn" data-customer-id="${c.id}">ملف العميل</button></td>
+                <td><span class="badge ${c.has_account ? 'badge-approved' : 'badge-rejected'}">${c.has_account ? 'نشط' : 'بدون حساب'}</span></td>
+                <td><div style="display:flex;gap:4px;flex-wrap:wrap;"><button type="button" class="btn btn-secondary btn-xs customer-open-btn" data-customer-id="${c.id}">ملف العميل</button><button type="button" class="btn btn-danger btn-xs customer-file-delete-btn" data-customer-id="${c.id}" data-name="${escapeHtml(c.full_name)}" data-linked="${c.has_account ? 'true' : 'false'}">حذف</button></div></td>
               </tr>
             `).join('')}
           </tbody>
@@ -849,6 +954,41 @@
     `;
     el.querySelectorAll('.customer-open-btn').forEach((btn) => {
       btn.addEventListener('click', () => openCustomer(Number(btn.getAttribute('data-customer-id'))));
+    });
+    el.querySelectorAll('.customer-file-delete-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-customer-id'));
+        const name = btn.getAttribute('data-name') || '';
+        const linked = btn.getAttribute('data-linked') === 'true';
+        const ok = await confirmDialog({
+          danger: true,
+          message: `حذف ملف العميل (${name}) نهائياً؟\n\nسيتم حذف الحجوزات والتذاكر والمدفوعات والـ QR والملاحظات والمتابعات والتنبيهات المرتبطة${linked ? '، وحساب الدخول وكل بياناته أيضاً' : ''}. لا يمكن التراجع عن هذا.`
+        });
+        if (!ok) return;
+        try {
+          let result;
+          try {
+            result = await api(`/api/crm/customers/${id}`, { method: 'DELETE' });
+          } catch (deleteErr) {
+            if (deleteErr.status !== 409 || !deleteErr.data?.can_force) throw deleteErr;
+            const confirmAll = await confirmDialog({
+              danger: true,
+              message: `الحساب المرتبط عليه ${deleteErr.data.bookings_count} حجز و${deleteErr.data.passes_count} تذكرة QR. هل تؤكد الحذف النهائي لكل البيانات؟`,
+              confirmLabel: 'حذف نهائي'
+            });
+            if (!confirmAll) return;
+            result = await api(`/api/manager/customers/${deleteErr.data.id}?force=true`, { method: 'DELETE' });
+          }
+          showToast(`تم حذف ملف العميل وكل بياناته (${result.bookings_count || 0} حجز، ${result.payments_count || 0} دفعة).`, 'info');
+          if (mgrActiveCustomerId === id) {
+            mgrActiveCustomerId = null;
+            document.getElementById('mgr-customer-panel').innerHTML = '';
+          }
+          await Promise.all([loadCustomers(), loadAccounts(), loadBookings({ append: false }), loadReminders()]);
+        } catch (err) {
+          showToast(crmDeleteErrorMessage(err), 'error');
+        }
+      });
     });
   }
 
@@ -1131,10 +1271,6 @@
       btn.addEventListener('click', async () => {
         const id = Number(btn.getAttribute('data-account-id'));
         const makeActive = btn.getAttribute('data-active') !== 'true';
-        if (!makeActive) {
-          const ok = window.confirm('تعطيل الحساب سيمنع صاحب الحساب من الدخول ويقطع جلسته الحالية. البيانات تبقى كما هي. هل تريد المتابعة؟');
-          if (!ok) return;
-        }
         try {
           await api(`/api/manager/customers/${id}/status`, { method: 'PATCH', body: { active: makeActive } });
           showToast(makeActive ? 'تم تفعيل الحساب.' : 'تم تعطيل الحساب وإيقاف جلسته.', 'success');
@@ -1159,11 +1295,12 @@
           }
         } catch (err) {
           if (err.status === 409 && err.data && err.data.can_force) {
-            const ok = window.confirm(
-              `الحساب (${name}) عليه ${err.data.bookings_count} حجز و ${err.data.passes_count} تذكرة QR.\n`
-              + 'الحذف النهائي سيمسحها كلها ولا يمكن التراجع عنه.\n\n'
-              + 'اضغط موافق للحذف النهائي، أو إلغاء لتعطيل الحساب بدلاً من ذلك.'
-            );
+            const ok = await confirmDialog({
+              danger: true,
+              message: `الحساب (${name}) عليه ${err.data.bookings_count} حجز و ${err.data.passes_count} تذكرة QR.\n`
+                + 'الحذف النهائي سيمسحها كلها ولا يمكن التراجع عنه.\n\n'
+                + 'اضغط «تأكيد» للحذف النهائي، أو «إلغاء» لتعطيل الحساب بدلاً من ذلك.'
+            });
             if (!ok) return;
             try {
               const forced = await api(`/api/manager/customers/${id}?force=true`, { method: 'DELETE' });
@@ -1184,14 +1321,14 @@
     const opts = ['<option value="">— اختر الموظف —</option>'];
     for (const member of allCrmStaff) {
       const selected = String(member.id) === String(selectedId) ? ' selected' : '';
-      opts.push(`<option value="${member.id}"${selected}>${escapeHtml(member.full_name || member.username)}</option>`);
+      opts.push(`<option value="${member.id}"${selected}>${escapeHtml(member.username)}</option>`);
     }
     return opts.join('');
   }
 
   async function openCustomer(customerId) {
     if (!customerId) return;
-    document.querySelector('[data-mgr-half="crm"]')?.click();
+    openPanel('crm');
     mgrActiveCustomerId = customerId;
     const panel = document.getElementById('mgr-customer-panel');
     if (!panel) return;
@@ -1206,11 +1343,65 @@
     }
   }
 
+  function renderPriceSettingsForm(settings) {
+    const photoInput = document.getElementById('mgr-price-photography');
+    const soundInput = document.getElementById('mgr-price-sound');
+    if (photoInput) photoInput.value = settings.photography;
+    if (soundInput) soundInput.value = settings.soundSystem;
+    const chairsBox = document.getElementById('mgr-price-chairs');
+    if (chairsBox) {
+      chairsBox.innerHTML = Object.keys(settings.chairs).map((style) => `
+        <div class="form-group">
+          <label class="form-label">نوع الكرسي وسعره للفرد (ج.م)</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input class="form-control" type="text" data-chair-name data-chair-original="${escapeHtml(style)}" value="${escapeHtml(style)}" style="flex:1;">
+            <input class="form-control tabular" type="number" min="0" step="0.01" data-chair-style="${escapeHtml(style)}" value="${settings.chairs[style]}" style="width:96px;">
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+
+  async function loadPriceSettingsPanel() {
+    const form = document.getElementById('mgr-price-settings-form');
+    if (!form) return;
+    try {
+      renderPriceSettingsForm(await loadPriceSettings());
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  function applyUserLabel(name, username) {
+    const el = document.getElementById('mgr-user-label');
+    if (el) {
+      el.textContent = username || '';
+      el.classList.toggle('hidden', !username);
+    }
+    const crmEl = document.getElementById('mgr-crm-manager-name');
+    if (crmEl && name) crmEl.textContent = name;
+  }
+
+  // The header shows the account's current name, so it is re-read from the
+  // server when the tab comes back into focus: a rename made elsewhere (or by
+  // the account holder on another screen) shows up without a reload.
+  async function refreshUserLabel() {
+    const workspace = document.getElementById('mgr-workspace');
+    if (!workspace || workspace.classList.contains('hidden')) return;
+    try {
+      const me = await api('/api/auth/me');
+      if (me.user) applyUserLabel(me.user.full_name || me.user.username, me.user.username);
+    } catch (_err) {
+      // Offline or signed out: the badge keeps its last value.
+    }
+  }
+
   function showWorkspace(user) {
     document.getElementById('mgr-login-gate').classList.add('hidden');
     document.getElementById('mgr-workspace').classList.remove('hidden');
     document.getElementById('mgr-nav-session').classList.remove('hidden');
-    document.getElementById('mgr-user-label').textContent = user.full_name || user.username;
+    if (window.LayaliGalleryAdmin) window.LayaliGalleryAdmin.mount('mgr');
+    applyUserLabel(user.full_name || user.username, user.username);
     loadBookings();
     loadNotifications();
     loadEvents();
@@ -1219,13 +1410,14 @@
     loadAccounts();
     loadStaffList();
     loadCrmTasks();
+    loadPriceSettingsPanel();
     if (mgrEmailCtrl) mgrEmailCtrl.loadEmailData();
   }
 
   function showLoginGate() {
     document.getElementById('mgr-workspace').classList.add('hidden');
     document.getElementById('mgr-nav-session').classList.add('hidden');
-    document.getElementById('mgr-login-gate').classList.remove('hidden');
+    window.location.replace('/login');
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
@@ -1249,7 +1441,7 @@
         const res = await api('/api/auth/login', {
           method: 'POST',
           body: {
-            username: document.getElementById('mgr-username').value,
+            identifier: document.getElementById('mgr-username').value,
             password: document.getElementById('mgr-password').value,
             expectedRole: 'manager'
           }
@@ -1263,30 +1455,230 @@
 
     document.getElementById('mgr-logout-btn').addEventListener('click', async () => {
       scanner.stopCamera();
-      await api('/api/auth/logout', { method: 'POST' });
-      showLoginGate();
+      try {
+        await api('/api/auth/logout', { method: 'POST' });
+      } catch (err) {
+        // The session is cleared on the server either way; go to the login page.
+      }
+      window.location.replace('/login');
     });
 
-    document.querySelectorAll('[data-mgr-half]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const target = btn.getAttribute('data-mgr-half');
-        document.querySelectorAll('[data-mgr-half]').forEach((b) => b.classList.toggle('active', b === btn));
-        document.getElementById('mgr-half-ops')?.classList.toggle('hidden', target !== 'ops');
-        document.getElementById('mgr-half-crm')?.classList.toggle('hidden', target !== 'crm');
+    // ---------- صفحة الأزرار أولاً، وكل قسم لوحده ----------
+    const PANEL_TITLES = {
+      bookings: 'الحجوزات',
+      crm: 'نظام الـ CRM وتوزيع المهام والتقويم',
+      quotes: 'طلبات مخصصة وباقات رويال جيت',
+      'quote-orders': 'سجل الحجوزات',
+      customers: 'حسابات العملاء',
+      notifications: 'إشعارات المدير',
+      offers: 'الحفلات',
+      prices: 'إعدادات الأسعار',
+      staff: 'الموظفون وكلمات السر',
+      email: 'إرسال بريد إلكتروني',
+      qr: 'فحص وإصدار QR',
+      gallery: 'معرض الصور',
+      venues: 'الأماكن والقاعات',
+      reports: 'تقارير الموظفين والأرباح',
+      tickets: 'حجز التذاكر',
+      register: 'سجل التذاكر'
+    };
+
+    const panelEls = () => Array.from(document.querySelectorAll('#mgr-workspace [data-panel]'));
+    const hashPanel = () => (location.hash || '').replace(/^#\/?/, '').trim();
+
+    let mgrBookingsLogCtrl = null;
+
+    function openPanel(slug, options) {
+      const opts = options || {};
+      const wanted = slug || '';
+      const active = panelEls().some((el) => el.getAttribute('data-panel') === wanted) ? wanted : '';
+      panelEls().forEach((el) => el.classList.toggle('hidden', el.getAttribute('data-panel') !== active));
+      document.getElementById('mgr-cards')?.classList.toggle('hidden', Boolean(active));
+      document.getElementById('mgr-panel-bar')?.classList.toggle('hidden', !active);
+      const titleBox = document.getElementById('mgr-panel-title');
+      if (titleBox) titleBox.textContent = active ? (PANEL_TITLES[active] || '') : '';
+      document.querySelectorAll('[data-mgr-open]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-mgr-open') === active);
       });
+      if (active === 'reports' && window.LayaliDashboard) window.LayaliDashboard.mount('manager');
+      if (active === 'quote-orders' && window.LayaliRGOrders) {
+        if (!mgrBookingsLogCtrl) mgrBookingsLogCtrl = window.LayaliRGOrders.mount({
+          prefix: 'mgr', listId: 'mgr-bookings-log-list', filterId: 'mgr-bookings-log-filter'
+        });
+        else mgrBookingsLogCtrl.reload();
+      }
+      if (active === 'register' && window.LayaliTickets) {
+        if (!mgrRegisterCtrl) {
+          mgrRegisterCtrl = window.LayaliTickets.mountRegister('mgr-ticket-register-mount');
+        } else {
+          mgrRegisterCtrl.reload();
+        }
+      }
+      if (!opts.fromHash) {
+        const nextHash = active ? `#/${active}` : '';
+        if ((location.hash || '') !== nextHash) {
+          history.pushState({ panel: active }, '', nextHash || (location.pathname + location.search));
+        }
+      }
+      if (active && !opts.keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.querySelectorAll('[data-mgr-open]').forEach((btn) => {
+      btn.addEventListener('click', () => openPanel(btn.getAttribute('data-mgr-open')));
     });
+    document.getElementById('mgr-back-btn')?.addEventListener('click', () => openPanel(''));
+    document.getElementById('mgr-dash-close-btn')?.addEventListener('click', () => openPanel(''));
+    window.addEventListener('popstate', () => openPanel(hashPanel(), { fromHash: true }));
+    openPanel(hashPanel(), { fromHash: true, keepScroll: true });
+
+    if (window.LayaliRG) {
+      mgrRgCtrl = window.LayaliRG.mount({
+        prefix: 'mgr',
+        containerId: 'mgr-rg-mount',
+        canEditPrices: true,
+        canEditPackages: true,
+        canEditItems: true,
+        canDeleteItems: true
+      });
+      const rgRefreshBtn = document.getElementById('mgr-rg-refresh-btn');
+      if (rgRefreshBtn && mgrRgCtrl) rgRefreshBtn.addEventListener('click', () => mgrRgCtrl.reload());
+    }
+
+    if (window.LayaliTickets) {
+      window.LayaliTickets.mountDesk({ prefix: 'mgr', containerId: 'mgr-tickets-mount', canManageSettings: true });
+    }
 
     document.getElementById('mgr-refresh-btn').addEventListener('click', () => {
       loadBookings();
       loadNotifications();
       loadStaffList();
       loadCrmTasks();
+      if (mgrRegisterCtrl) mgrRegisterCtrl.reload();
     });
 
     document.getElementById('mgr-mark-read-btn').addEventListener('click', async () => {
       await api('/api/notifications/read-all', { method: 'POST' });
       loadNotifications();
     });
+
+    await loadPriceSettings();
+    renderMgrChairOptions();
+    window.addEventListener('focus', refreshUserLabel);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshUserLabel();
+    });
+
+    document.getElementById('mgr-price-settings-reload-btn').addEventListener('click', () => loadPriceSettingsPanel());
+
+    const addChairBtn = document.getElementById('mgr-add-chair-style-btn');
+    if (addChairBtn) {
+      addChairBtn.addEventListener('click', () => {
+        const box = document.getElementById('mgr-price-chairs');
+        if (!box) return;
+        const group = document.createElement('div');
+        group.className = 'form-group';
+        group.innerHTML = '<label class="form-label">نوع كرسي جديد</label>'
+          + '<div style="display:flex; gap:6px; align-items:center;">'
+          + '<input class="form-control" type="text" data-chair-name data-chair-original="" placeholder="اكتب اسم نوع الكرسي..." style="flex:1;">'
+          + '<input class="form-control tabular" type="number" min="0" step="0.01" data-chair-style="" value="0" style="width:96px;">'
+          + '</div>';
+        box.appendChild(group);
+        const input = group.querySelector('input[data-chair-name]');
+        if (input) input.focus();
+      });
+    }
+
+    document.getElementById('mgr-price-settings-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('mgr-price-settings-msg');
+      msg.classList.add('hidden');
+      const rows = [];
+      document.querySelectorAll('#mgr-price-chairs input[data-chair-name]').forEach((nameInput) => {
+        const group = nameInput.closest('.form-group');
+        const priceInput = group ? group.querySelector('input[data-chair-style]') : null;
+        rows.push({
+          original: nameInput.getAttribute('data-chair-original') || '',
+          name: String(nameInput.value || '').trim(),
+          price: priceInput ? priceInput.value : ''
+        });
+      });
+      try {
+        // a renamed type keeps its row and its price; past bookings keep the name
+        // they were saved with, so only the list the forms offer changes
+        for (const row of rows) {
+          if (row.original && row.name && row.name !== row.original) {
+            await api('/api/chair-styles/rename', {
+              method: 'POST',
+              body: { from: row.original, to: row.name }
+            });
+          }
+        }
+        const chairs = {};
+        rows.forEach((row) => {
+          if (row.name) chairs[row.name] = row.price;
+        });
+        const res = await api('/api/price-settings', {
+          method: 'PUT',
+          body: {
+            photography: document.getElementById('mgr-price-photography').value,
+            soundSystem: document.getElementById('mgr-price-sound').value,
+            chairs
+          }
+        });
+        renderPriceSettingsForm({
+          photography: res.settings.photography,
+          soundSystem: res.settings.soundSystem,
+          chairs: (res.settings.chairs || []).reduce((acc, row) => {
+            acc[row.style] = row.price;
+            return acc;
+          }, {})
+        });
+        await loadPriceSettings();
+        msg.className = 'alert alert-success';
+        msg.textContent = 'تم حفظ الأسعار، وأي حجز جديد هيتحسب بالأرقام دي.';
+        msg.classList.remove('hidden');
+        showToast('تم حفظ الأسعار.', 'success');
+      } catch (err) {
+        msg.className = 'alert alert-error';
+        msg.textContent = err.message;
+        msg.classList.remove('hidden');
+        showToast(err.message, 'error');
+      }
+    });
+
+    // Party offers: «عرض حفلة جديدة»
+    const mgrPartyOfferSection = document.getElementById('mgr-party-offer-section');
+    const mgrPartyOfferBtn = document.getElementById('mgr-party-offer-btn');
+    if (mgrPartyOfferBtn && mgrPartyOfferSection) {
+      mgrPartyOfferBtn.addEventListener('click', () => {
+        const isHidden = mgrPartyOfferSection.classList.contains('hidden');
+        mgrPartyOfferSection.classList.toggle('hidden', !isHidden);
+        mgrPartyOfferBtn.classList.toggle('active', isHidden);
+        if (isHidden) mgrPartyOfferSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+    const mgrPartyOfferCloseBtn = document.getElementById('mgr-party-offer-close-btn');
+    if (mgrPartyOfferCloseBtn && mgrPartyOfferSection) {
+      mgrPartyOfferCloseBtn.addEventListener('click', () => {
+        mgrPartyOfferSection.classList.add('hidden');
+        if (mgrPartyOfferBtn) mgrPartyOfferBtn.classList.remove('active');
+      });
+    }
+    if (window.LayaliPartyOffers) {
+      mgrPartyOffersCtrl = window.LayaliPartyOffers.mount({
+        prefix: 'mgr',
+        formContainerId: 'mgr-party-offer-form',
+        listContainerId: 'mgr-party-offers-list',
+        canEdit: true
+      });
+      const mgrPartyRefreshBtn = document.getElementById('mgr-party-offers-refresh-btn');
+      if (mgrPartyRefreshBtn && mgrPartyOffersCtrl) mgrPartyRefreshBtn.addEventListener('click', () => mgrPartyOffersCtrl.reload());
+      api('/api/rg/catalog').then((data) => {
+        if (mgrPartyOffersCtrl && data && Array.isArray(data.venues)) {
+          mgrPartyOffersCtrl.setVenueNames(data.venues.map((v) => v.nameAr));
+        }
+      }).catch(() => {});
+    }
 
     document.getElementById('mgr-mode-pkg-btn').addEventListener('click', () => setMgrBookingMode('package'));
     document.getElementById('mgr-mode-custom-btn').addEventListener('click', () => setMgrBookingMode('custom'));
@@ -1306,13 +1698,15 @@
       onCancelEdit: () => setMgrBookingMode('package')
     });
     if (window.LayaliCRM && window.LayaliCRM.initPdfEventPresetBuilder) {
-      window.LayaliCRM.initPdfEventPresetBuilder('mgr');
+      window.LayaliCRM.initPdfEventPresetBuilder('mgr', { canEditItems: true, canDeleteItems: true });
     }
     if (window.LayaliCRM && window.LayaliCRM.mountCustomPdfExtras) {
       mgrCustomPdfExtrasCtrl = window.LayaliCRM.mountCustomPdfExtras({
         containerId: 'mgr-custom-pdf-extras',
         prefix: 'mgr',
-        onChange: updateMgrBookingPreview
+        onChange: updateMgrBookingPreview,
+        canEditItems: true,
+        canDeleteItems: true
       });
     }
     if (initEmailSenderPanel) {
@@ -1330,7 +1724,8 @@
     document.getElementById('mgr-delete-pkg-btn').addEventListener('click', async () => {
       const evId = Number(document.getElementById('mgr-event-select').value);
       const ev = allEvents.find((e) => Number(e.id) === evId);
-      if (!ev || !window.confirm(`هل تريد حذف الباقة "${ev.title}"؟`)) return;
+      if (!ev) return;
+      if (!(await confirmDialog({ message: `هل تريد حذف الباقة "${ev.title}"؟`, danger: true }))) return;
       try {
         await api(`/api/events/${ev.id}`, { method: 'DELETE' });
         showToast('تم حذف الباقة بنجاح.', 'success');
@@ -1341,6 +1736,7 @@
     });
     document.getElementById('mgr-event-select').addEventListener('change', updateMgrBookingPreview);
     document.getElementById('mgr-custom-venue').addEventListener('change', updateMgrBookingPreview);
+    loadVenueOptions('mgr-custom-venue').then((list) => { if (list) updateMgrBookingPreview(); });
     document.getElementById('mgr-chair-style').addEventListener('change', updateMgrBookingPreview);
     document.getElementById('mgr-chairs-count').addEventListener('input', updateMgrBookingPreview);
     document.getElementById('mgr-sound-count').addEventListener('input', updateMgrBookingPreview);
@@ -1348,13 +1744,15 @@
       r.addEventListener('change', updateMgrBookingPreview);
     });
 
-    document.getElementById('mgr-create-booking-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
+    // The submit button and the draft PDF button read the form through this builder,
+    // so the downloaded file always matches the request that would be sent.
+    function buildMgrBookingPayload() {
       const payload = {
         bookingType: mgrBookingMode,
         wantsPhotography: document.querySelector('input[name="mgrWantsPhotography"]:checked')?.value === 'yes',
         customerName: document.getElementById('mgr-customer-name').value.trim(),
         customerPhone: document.getElementById('mgr-customer-phone').value.trim(),
+        customerEmail: document.getElementById('mgr-customer-email').value.trim(),
         partyTitle: document.getElementById('mgr-party-title').value.trim(),
         requestedDate: document.getElementById('mgr-requested-date').value,
         guestCount: Number(document.getElementById('mgr-guest-count').value),
@@ -1377,6 +1775,12 @@
         payload.wantsSoundSystem = document.querySelector('input[name="mgrWantsSound"]:checked')?.value === 'yes';
         payload.soundSystemCount = Number(document.getElementById('mgr-sound-count').value || 0);
       }
+      return payload;
+    }
+
+    document.getElementById('mgr-create-booking-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = buildMgrBookingPayload();
       try {
         const res = await api('/api/manager/bookings', { method: 'POST', body: payload });
         showToast(`تم إنشاء الحجز (${res.booking.booking_code}) وإرسال إشعار للموظف.`, 'success');
@@ -1390,6 +1794,13 @@
         showToast(err.message, 'error');
       }
     });
+
+    const mgrBookingPdfBtn = document.getElementById('mgr-booking-pdf-btn');
+    if (mgrBookingPdfBtn) {
+      mgrBookingPdfBtn.addEventListener('click', async () => {
+        await downloadBookingDraftPdf(buildMgrBookingPayload(), mgrBookingPdfBtn);
+      });
+    }
 
     document.getElementById('mgr-add-staff-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1418,13 +1829,26 @@
     loadCrmWorkplaceOptions();
 
     const addVenueBtn = document.getElementById('mgr-crm-add-venue-btn');
+    const editVenueBtn = document.getElementById('mgr-crm-edit-venue-btn');
     const newVenueBox = document.getElementById('mgr-crm-new-venue-box');
     const newVenueInput = document.getElementById('mgr-crm-new-venue-input');
     const saveVenueBtn = document.getElementById('mgr-crm-save-venue-btn');
     const cancelVenueBtn = document.getElementById('mgr-crm-cancel-venue-btn');
+    const crmVenueSelect = document.getElementById('mgr-crm-workplace');
+    let crmVenueMode = 'add';
 
     if (addVenueBtn && newVenueBox && newVenueInput) {
       addVenueBtn.addEventListener('click', () => {
+        crmVenueMode = 'add';
+        newVenueInput.value = '';
+        newVenueBox.classList.remove('hidden');
+        newVenueInput.focus();
+      });
+    }
+    if (editVenueBtn && newVenueBox && newVenueInput && crmVenueSelect) {
+      editVenueBtn.addEventListener('click', () => {
+        crmVenueMode = 'edit';
+        newVenueInput.value = crmVenueSelect.value || '';
         newVenueBox.classList.remove('hidden');
         newVenueInput.focus();
       });
@@ -1445,17 +1869,149 @@
         try {
           const raw = localStorage.getItem(CRM_VENUES_KEY);
           const list = raw ? JSON.parse(raw) : [];
-          if (Array.isArray(list) && !list.includes(val)) {
-            list.push(val);
-            localStorage.setItem(CRM_VENUES_KEY, JSON.stringify(list));
+          if (crmVenueMode === 'edit' && crmVenueSelect) {
+            const oldName = crmVenueSelect.value;
+            if (oldName && oldName !== val) {
+              const option = Array.from(crmVenueSelect.options).find((o) => o.value === oldName);
+              if (option) {
+                option.value = val;
+                option.textContent = val;
+              }
+              const safeList = Array.isArray(list) ? list : [];
+              const at = safeList.indexOf(oldName);
+              if (at >= 0) safeList.splice(at, 1);
+              if (!safeList.includes(val)) safeList.push(val);
+              localStorage.setItem(CRM_VENUES_KEY, JSON.stringify(safeList));
+              crmVenueSelect.value = val;
+              showToast('تم تعديل اسم المكان / القاعة.', 'success');
+            } else {
+              showToast('اسم المكان لم يتغير.', 'info');
+            }
+          } else {
+            if (Array.isArray(list) && !list.includes(val)) {
+              list.push(val);
+              localStorage.setItem(CRM_VENUES_KEY, JSON.stringify(list));
+            }
+            ensureCrmWorkplaceOption(val);
+            showToast('تمت إضافة المكان / القاعة الجديدة للقائمة.', 'success');
           }
         } catch (_err) {
-          // ignore
+          if (crmVenueMode !== 'edit') ensureCrmWorkplaceOption(val);
         }
-        ensureCrmWorkplaceOption(val);
         newVenueInput.value = '';
         newVenueBox.classList.add('hidden');
-        showToast('تمت إضافة المكان / القاعة الجديدة للقائمة.', 'success');
+      });
+    }
+
+    // Client categories stay on their own list (English codes like Conferences),
+    // separate from the Arabic offer categories.
+    const CRM_CATEGORIES_KEY = 'layali_crm_client_categories_v1';
+    const crmCategorySelect = document.getElementById('mgr-crm-category');
+    const addCategoryBtn = document.getElementById('mgr-crm-add-category-btn');
+    const editCategoryBtn = document.getElementById('mgr-crm-edit-category-btn');
+    const categoryEditor = document.getElementById('mgr-crm-category-editor');
+    const categoryInput = document.getElementById('mgr-crm-category-input');
+    const saveCategoryBtn = document.getElementById('mgr-crm-save-category-btn');
+    const cancelCategoryBtn = document.getElementById('mgr-crm-cancel-category-btn');
+    let crmCategoryMode = 'add';
+
+    function saveCrmCategories() {
+      if (!crmCategorySelect) return;
+      try {
+        // keep the visible label with the stored code so the Arabic gloss survives a reload
+        const list = Array.from(crmCategorySelect.options).map((o) => ({ v: o.value, l: o.textContent }));
+        localStorage.setItem(CRM_CATEGORIES_KEY, JSON.stringify(list));
+      } catch (_err) {
+        // ignore
+      }
+    }
+
+    function loadCrmCategories() {
+      if (!crmCategorySelect) return;
+      try {
+        const raw = localStorage.getItem(CRM_CATEGORIES_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || parsed.length === 0) return;
+        const current = crmCategorySelect.value;
+        const items = parsed
+          .map((c) => {
+            if (c && typeof c === 'object') {
+              const value = String(c.v || '').trim();
+              return { value, label: String(c.l || value).trim() || value };
+            }
+            const text = String(c || '').trim();
+            return { value: text, label: text };
+          })
+          .filter((c) => c.value);
+        if (items.length === 0) return;
+        crmCategorySelect.innerHTML = items
+          .map((c) => `<option value="${escapeHtml(c.value)}">${escapeHtml(c.label)}</option>`)
+          .join('');
+        if (current && Array.from(crmCategorySelect.options).some((o) => o.value === current)) {
+          crmCategorySelect.value = current;
+        }
+      } catch (_err) {
+        // ignore
+      }
+    }
+
+    function ensureCrmCategoryOption(name) {
+      if (!crmCategorySelect || !name) return;
+      if (!Array.from(crmCategorySelect.options).some((o) => o.value === name)) {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        crmCategorySelect.appendChild(opt);
+      }
+      crmCategorySelect.value = name;
+    }
+
+    loadCrmCategories();
+
+    function closeCrmCategoryEditor() {
+      if (categoryEditor) categoryEditor.classList.add('hidden');
+      if (categoryInput) categoryInput.value = '';
+    }
+
+    if (addCategoryBtn && categoryEditor && categoryInput) {
+      addCategoryBtn.addEventListener('click', () => {
+        crmCategoryMode = 'add';
+        categoryInput.value = '';
+        categoryEditor.classList.remove('hidden');
+        categoryInput.focus();
+      });
+    }
+    if (editCategoryBtn && categoryEditor && categoryInput && crmCategorySelect) {
+      editCategoryBtn.addEventListener('click', () => {
+        crmCategoryMode = 'edit';
+        categoryInput.value = crmCategorySelect.value || '';
+        categoryEditor.classList.remove('hidden');
+        categoryInput.focus();
+      });
+    }
+    if (cancelCategoryBtn) cancelCategoryBtn.addEventListener('click', closeCrmCategoryEditor);
+    if (saveCategoryBtn && crmCategorySelect && categoryInput) {
+      saveCategoryBtn.addEventListener('click', () => {
+        const name = categoryInput.value.trim();
+        if (!name) {
+          showToast('يرجى كتابة اسم التصنيف.', 'error');
+          return;
+        }
+        if (crmCategoryMode === 'edit') {
+          const option = crmCategorySelect.options[crmCategorySelect.selectedIndex];
+          if (option) {
+            option.value = name;
+            option.textContent = name;
+          }
+          crmCategorySelect.value = name;
+          showToast('تم تعديل التصنيف.', 'success');
+        } else {
+          ensureCrmCategoryOption(name);
+          showToast('تمت إضافة التصنيف.', 'success');
+        }
+        saveCrmCategories();
+        closeCrmCategoryEditor();
       });
     }
 
@@ -1474,6 +2030,184 @@
     if (crmFilterStatus) crmFilterStatus.addEventListener('change', () => loadCrmTasks({ append: false }));
     if (crmRefreshBtn) crmRefreshBtn.addEventListener('click', () => loadCrmTasks({ append: false }));
 
+    // -----------------------------------------------------------------------
+    // Venue list («القاعة / الكافيه»): add, rename and delete the options the
+    // manager keeps. A delete only hides a venue from the dropdowns; the
+    // bookings and offers that already name it keep their text.
+    // -----------------------------------------------------------------------
+    const venueAddForm = document.getElementById('mgr-venue-add-form');
+    const venuesListEl = document.getElementById('mgr-venues-list');
+    const venueErrEl = document.getElementById('mgr-venue-error');
+    let allVenues = [];
+
+    function showVenueError(msg) {
+      if (!venueErrEl) return;
+      if (msg) {
+        venueErrEl.textContent = msg;
+        venueErrEl.classList.remove('hidden');
+      } else {
+        venueErrEl.textContent = '';
+        venueErrEl.classList.add('hidden');
+      }
+    }
+
+    async function refreshVenueSelects() {
+      for (const id of ['mgr-custom-venue', 'mgr-offer-venue']) {
+        const sel = document.getElementById(id);
+        if (sel) await loadVenueOptions(sel);
+      }
+    }
+
+    function renderVenues() {
+      if (!venuesListEl) return;
+      if (!allVenues.length) {
+        venuesListEl.innerHTML = '<p class="muted">مفيش أماكن مضافة لسه.</p>';
+        return;
+      }
+      venuesListEl.innerHTML = allVenues.map((v) => {
+        const cap = Number(v.capacity) > 0 ? `${Number(v.capacity)} فرد` : 'السعة غير محددة';
+        const prices = `${formatCurrency(Number(v.price_half) || 0)} نصف يوم · ${formatCurrency(Number(v.price_full) || 0)} يوم كامل`;
+        return `
+          <div class="card-subtle stack-sm" data-venue-id="${v.id}">
+            <div class="row-between" style="gap:10px; flex-wrap:wrap;">
+              <div>
+                <strong>${escapeHtml(v.name)}</strong>
+                ${v.is_active ? '' : '<span class="badge" style="margin-inline-start:6px;">محذوف</span>'}
+                <div class="muted" style="font-size:0.82rem;">${escapeHtml(cap)} · ${escapeHtml(prices)}</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" data-venue-edit="${v.id}">تعديل</button>
+                ${v.is_active
+                  ? `<button type="button" class="btn btn-danger btn-sm" data-venue-delete="${v.id}">حذف</button>`
+                  : `<button type="button" class="btn btn-secondary btn-sm" data-venue-restore="${v.id}">إرجاع</button>`}
+              </div>
+            </div>
+            <div class="form-grid hidden" data-venue-editor="${v.id}">
+              <div class="form-group">
+                <label class="form-label">اسم المكان / القاعة</label>
+                <input class="form-control" data-venue-name="${v.id}" type="text" value="${escapeHtml(v.name)}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">السعة (فرد)</label>
+                <input class="form-control tabular" data-venue-capacity="${v.id}" type="number" min="0" value="${v.capacity == null ? '' : Number(v.capacity)}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">سعر نصف اليوم (ج.م)</label>
+                <input class="form-control tabular" data-venue-half="${v.id}" type="number" min="0" step="50" value="${Number(v.price_half) || 0}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">سعر اليوم الكامل (ج.م)</label>
+                <input class="form-control tabular" data-venue-full="${v.id}" type="number" min="0" step="50" value="${Number(v.price_full) || 0}">
+              </div>
+              <div class="form-group" style="align-self:end; display:flex; gap:6px;">
+                <button type="button" class="btn btn-primary btn-sm" data-venue-save="${v.id}">حفظ</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-venue-cancel="${v.id}">إلغاء</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function loadVenuesAdmin() {
+      if (!venuesListEl) return;
+      try {
+        const data = await api('/api/manager/venues');
+        allVenues = Array.isArray(data.venues) ? data.venues : [];
+      } catch (err) {
+        venuesListEl.innerHTML = '';
+        showVenueError(err.message);
+        return;
+      }
+      showVenueError('');
+      renderVenues();
+    }
+
+    if (venueAddForm) {
+      venueAddForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showVenueError('');
+        const name = document.getElementById('mgr-venue-new-name').value.trim();
+        const capacity = document.getElementById('mgr-venue-new-capacity').value.trim();
+        const priceHalf = document.getElementById('mgr-venue-new-half').value.trim();
+        const priceFull = document.getElementById('mgr-venue-new-full').value.trim();
+        if (!name) return showVenueError('اكتب اسم المكان أو القاعة الأول.');
+        try {
+          await api('/api/manager/venues', { method: 'POST', body: { name, capacity, priceHalf, priceFull } });
+          venueAddForm.reset();
+          showToast('تمت إضافة المكان، وبقى ظاهر في كل قوائم الحجز.', 'success');
+          await loadVenuesAdmin();
+          await refreshVenueSelects();
+        } catch (err) {
+          showVenueError(err.message);
+        }
+      });
+    }
+
+    if (venuesListEl) {
+      venuesListEl.addEventListener('click', async (ev) => {
+        const target = ev.target.closest('button');
+        if (!target) return;
+        const editId = target.getAttribute('data-venue-edit');
+        const saveId = target.getAttribute('data-venue-save');
+        const cancelId = target.getAttribute('data-venue-cancel');
+        const deleteId = target.getAttribute('data-venue-delete');
+        const restoreId = target.getAttribute('data-venue-restore');
+        const editor = (id) => venuesListEl.querySelector(`[data-venue-editor="${id}"]`);
+
+        if (editId) {
+          const box = editor(editId);
+          if (box) box.classList.toggle('hidden');
+          return;
+        }
+        if (cancelId) {
+          const box = editor(cancelId);
+          if (box) box.classList.add('hidden');
+          return;
+        }
+        if (saveId) {
+          const name = venuesListEl.querySelector(`[data-venue-name="${saveId}"]`).value.trim();
+          const capacity = venuesListEl.querySelector(`[data-venue-capacity="${saveId}"]`).value.trim();
+          const priceHalf = venuesListEl.querySelector(`[data-venue-half="${saveId}"]`).value.trim();
+          const priceFull = venuesListEl.querySelector(`[data-venue-full="${saveId}"]`).value.trim();
+          if (!name) return showVenueError('اكتب اسم المكان أو القاعة الأول.');
+          try {
+            await api(`/api/manager/venues/${saveId}`, { method: 'PATCH', body: { name, capacity, priceHalf, priceFull } });
+            showToast('تم تعديل المكان.', 'success');
+            showVenueError('');
+            await loadVenuesAdmin();
+            await refreshVenueSelects();
+          } catch (err) {
+            showVenueError(err.message);
+          }
+          return;
+        }
+        if (deleteId) {
+          try {
+            await api(`/api/manager/venues/${deleteId}`, { method: 'DELETE' });
+            showToast('اتحذف من القوائم. الحجوزات القديمة زي ما هي.', 'success');
+            showVenueError('');
+            await loadVenuesAdmin();
+            await refreshVenueSelects();
+          } catch (err) {
+            showVenueError(err.message);
+          }
+          return;
+        }
+        if (restoreId) {
+          try {
+            await api(`/api/manager/venues/${restoreId}`, { method: 'PATCH', body: { isActive: true } });
+            showToast('رجع للقوائم تاني.', 'success');
+            showVenueError('');
+            await loadVenuesAdmin();
+            await refreshVenueSelects();
+          } catch (err) {
+            showVenueError(err.message);
+          }
+        }
+      });
+      loadVenuesAdmin();
+    }
+
     const accountAddToggle = document.getElementById('mgr-account-add-toggle');
     const accountForm = document.getElementById('mgr-account-form');
     const accountCancel = document.getElementById('mgr-account-cancel');
@@ -1486,13 +2220,34 @@
     if (accountForm) {
       accountForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const errEl = document.getElementById('mgr-account-error');
+        const showFormError = (msg) => {
+          if (errEl) {
+            errEl.textContent = msg;
+            errEl.classList.remove('hidden');
+          }
+          showToast(msg, 'error');
+        };
+        if (errEl) {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        }
+        const nameValue = document.getElementById('mgr-account-name').value.trim();
+        const phoneValue = document.getElementById('mgr-account-phone').value.trim();
+        const emailValue = document.getElementById('mgr-account-email').value.trim();
+        // The same rules sign-up uses (public/js/validators.js mirrors
+        // services/validation.js); the server checks them again.
+        const rules = window.LayaliValidate;
+        if (rules && !rules.isValidFullName(nameValue)) return showFormError(rules.MESSAGES.name);
+        if (rules && !rules.isValidPhone(phoneValue)) return showFormError(rules.MESSAGES.phone);
+        if (rules && !rules.isValidEmail(emailValue)) return showFormError(rules.MESSAGES.email);
         try {
           await api('/api/manager/customers', {
             method: 'POST',
             body: {
-              fullName: document.getElementById('mgr-account-name').value.trim(),
-              phone: document.getElementById('mgr-account-phone').value.trim(),
-              email: document.getElementById('mgr-account-email').value.trim(),
+              fullName: nameValue,
+              phone: phoneValue,
+              email: emailValue,
               password: document.getElementById('mgr-account-password').value
             }
           });
@@ -1501,6 +2256,10 @@
           accountForm.classList.add('hidden');
           await Promise.all([loadAccounts(), loadCustomers()]);
         } catch (err) {
+          if (errEl) {
+            errEl.textContent = err.message;
+            errEl.classList.remove('hidden');
+          }
           showToast(err.message, 'error');
         }
       });
@@ -1529,6 +2288,31 @@
         if (e.key === 'Enter') {
           e.preventDefault();
           loadCustomers();
+        }
+      });
+    }
+    const customerOrphansOnly = document.getElementById('mgr-customer-orphans-only');
+    if (customerOrphansOnly) customerOrphansOnly.addEventListener('change', () => loadCustomers());
+    const deleteOrphansBtn = document.getElementById('mgr-delete-orphans-btn');
+    if (deleteOrphansBtn) {
+      deleteOrphansBtn.addEventListener('click', async () => {
+        try {
+          const preview = await api('/api/crm/customers?orphansOnly=true&limit=100');
+          const count = (preview.customers || []).length;
+          if (!count) {
+            showToast('لا توجد ملفات عملاء بدون حساب للحذف.', 'info');
+            return;
+          }
+          const ok = await confirmDialog({
+            danger: true,
+            message: `سيتم حذف ${count} ملف عميل بدون حساب نهائياً مع بياناتهم غير المرتبطة بحساب دخول. هل تؤكد؟`
+          });
+          if (!ok) return;
+          const result = await api('/api/crm/orphans', { method: 'DELETE' });
+          showToast(`تم حذف ${result.deleted} ملفاً بدون حساب.`, 'info');
+          await Promise.all([loadCustomers(), loadBookings({ append: false }), loadReminders()]);
+        } catch (err) {
+          showToast(crmDeleteErrorMessage(err, 'حذف ملفات العملاء بدون حساب'), 'error');
         }
       });
     }
@@ -1566,7 +2350,7 @@
           priority: document.getElementById('mgr-crm-priority').value,
           status: document.getElementById('mgr-crm-status').value,
           partner1: document.getElementById('mgr-crm-partner1').value.trim(),
-          partner2: document.getElementById('mgr-crm-partner2').value.trim(),
+          partner2: '',
           approvedByManagement: document.getElementById('mgr-crm-approved').checked,
           weekSchedule
         };
@@ -1584,5 +2368,6 @@
         }
       });
     }
+    if (window.LayaliPasswordReset) window.LayaliPasswordReset.mount('mgr');
   });
 })();

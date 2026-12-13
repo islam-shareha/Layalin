@@ -14,7 +14,8 @@ async function attachUser(req, _res, next) {
 
     const pool = getPool();
     const result = await pool.query(
-      `SELECT u.id, u.username, u.email, u.full_name, u.phone, u.role
+      `SELECT u.id, u.username, u.email, u.full_name, u.phone, u.role,
+              u.gender, u.avatar_url
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = $1 AND s.expires_at > now() AND u.is_active = true`,

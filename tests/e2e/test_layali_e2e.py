@@ -234,7 +234,7 @@ def run_e2e():
             booking_card.locator("button[data-decision='approved']").click()
             mgr_page.wait_for_timeout(600)
 
-            mgr_page.locator("[data-mgr-half='crm']").click()
+            mgr_page.locator("[data-mgr-open='crm']").click()
             mgr_page.wait_for_selector("#mgr-crm-calendar .cal-v2-shell")
             mgr_page.locator("#theme-toggle-btn").click()
             mgr_page.wait_for_function("document.documentElement.getAttribute('data-theme') === 'light'")

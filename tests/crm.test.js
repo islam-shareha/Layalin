@@ -11,7 +11,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { closePool, getPool } = require('../db/pool');
-const { initializeDatabase } = require('../db/init');
+const { initTestDatabase } = require('./helpers/init-db');
 const { createApp } = require('../server');
 const crm = require('../services/crm');
 
@@ -35,7 +35,7 @@ test('CRM: approved booking becomes a customer record with payments and reminder
   const prevDb = process.env.PGDATABASE;
   await closePool();
   process.env.PGDATABASE = 'layali_test';
-  await initializeDatabase();
+  await initTestDatabase();
 
   const pool = getPool();
   const app = createApp();
@@ -59,7 +59,7 @@ test('CRM: approved booking becomes a customer record with payments and reminder
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      fullName: `عميل CRM ${unique}`,
+      fullName: `عميل CRM تجريبي ${unique}`,
       phone,
       email: `crm_${unique}@example.com`,
       password: 'Password123!'
@@ -262,4 +262,127 @@ test('CRM: approved booking becomes a customer record with payments and reminder
     body: JSON.stringify({ amount: 500, kind: 'deposit' })
   });
   assert.equal(staffPayment.status, 403);
+});
+
+test('CRM: task summary PDF returns a real PDF and respects staff ownership', async (t) => {
+  const prevDb = process.env.PGDATABASE;
+  await closePool();
+  process.env.PGDATABASE = 'layali_test';
+  await initTestDatabase();
+
+  const app = createApp();
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  t.after(async () => {
+    server.close();
+    await closePool();
+    if (prevDb === undefined) delete process.env.PGDATABASE;
+    else process.env.PGDATABASE = prevDb;
+  });
+
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const json = async (res) => ({ status: res.status, body: await res.json().catch(() => ({})) });
+  const unique = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+
+  const managerLogin = await fetch(`${base}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: process.env.MANAGER_USERNAME || 'Shady',
+      password: process.env.MANAGER_PASSWORD || '12345678'
+    })
+  });
+  assert.equal(managerLogin.status, 200);
+  const mgrCookie = managerLogin.headers.get('set-cookie').split(';')[0];
+  const mgr = { 'Content-Type': 'application/json', Cookie: mgrCookie };
+
+  const makeStaff = async (label) => {
+    const created = await json(await fetch(`${base}/api/manager/staff`, {
+      method: 'POST',
+      headers: mgr,
+      body: JSON.stringify({
+        fullName: `موظف ${label} ${unique}`,
+        phone: `0111${String(unique).slice(-7)}`,
+        username: `crmpdf_${label}_${unique}`,
+        password: 'Password123!'
+      })
+    }));
+    assert.equal(created.status, 201, `staff ${label} is created`);
+    return created.body.staff;
+  };
+
+  const owner = await makeStaff('owner');
+  const other = await makeStaff('other');
+
+  const makeTask = async (staffId, name) => {
+    const created = await json(await fetch(`${base}/api/crm/tasks`, {
+      method: 'POST',
+      headers: mgr,
+      body: JSON.stringify({
+        customerName: name,
+        contactNumber: `0109${String(unique).slice(-7)}`,
+        area: 'Asyut',
+        workplace: 'قاعة جراند ستار',
+        category: 'Conferences',
+        nextMove: 'عرض باقة المؤتمرات',
+        assignedStaffId: staffId,
+        scheduledDate: '2027-02-11',
+        scheduledTime: '19:00',
+        weekSchedule: { w1_S: { time: '10:00', color: 'green' } }
+      })
+    }));
+    assert.equal(created.status, 201, `CRM task ${name} is created`);
+    return created.body.task;
+  };
+
+  const ownTask = await makeTask(owner.id, `عميل PDF ${unique}`);
+  const otherTask = await makeTask(other.id, `عميل آخر ${unique}`);
+
+  // 1. The manager downloads any task as a real PDF.
+  const mgrPdf = await fetch(`${base}/api/crm/tasks/${ownTask.id}/summary-pdf`, { headers: { Cookie: mgrCookie } });
+  assert.equal(mgrPdf.status, 200);
+  assert.ok((mgrPdf.headers.get('content-type') || '').includes('application/pdf'), 'manager gets application/pdf');
+  assert.ok(
+    (mgrPdf.headers.get('content-disposition') || '').includes(`layalin-crm-${ownTask.customer_code}.pdf`),
+    'the download is named after the CRM code'
+  );
+  const mgrBytes = Buffer.from(await mgrPdf.arrayBuffer());
+  assert.equal(mgrBytes.subarray(0, 5).toString('ascii'), '%PDF-', 'the body is a PDF');
+  assert.ok(mgrBytes.length > 1000, 'the PDF has content');
+
+  const mgrOther = await fetch(`${base}/api/crm/tasks/${otherTask.id}/summary-pdf`, { headers: { Cookie: mgrCookie } });
+  assert.equal(mgrOther.status, 200, 'the manager can download a task assigned to any staff member');
+
+  // 2. A staff member downloads the task assigned to them...
+  const ownerLogin = await fetch(`${base}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: owner.username, password: 'Password123!' })
+  });
+  assert.equal(ownerLogin.status, 200);
+  const ownerCookie = ownerLogin.headers.get('set-cookie').split(';')[0];
+
+  const ownerPdf = await fetch(`${base}/api/crm/tasks/${ownTask.id}/summary-pdf`, { headers: { Cookie: ownerCookie } });
+  assert.equal(ownerPdf.status, 200, 'staff can download their own task');
+  const ownerBytes = Buffer.from(await ownerPdf.arrayBuffer());
+  assert.equal(ownerBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+
+  // ...and not the task assigned to a colleague.
+  const forbidden = await json(await fetch(`${base}/api/crm/tasks/${otherTask.id}/summary-pdf`, { headers: { Cookie: ownerCookie } }));
+  assert.equal(forbidden.status, 403, 'staff cannot download another staff member\'s task');
+  assert.ok(forbidden.body.error, 'the refusal carries the usual error message');
+
+  // 3. Unknown and malformed ids answer like the other CRM routes.
+  const missing = await json(await fetch(`${base}/api/crm/tasks/999999999/summary-pdf`, { headers: { Cookie: mgrCookie } }));
+  assert.equal(missing.status, 404);
+  assert.equal(missing.body.error, 'المهمة غير موجودة.');
+
+  const badId = await json(await fetch(`${base}/api/crm/tasks/not-a-number/summary-pdf`, { headers: { Cookie: mgrCookie } }));
+  assert.equal(badId.status, 400);
+  assert.equal(badId.body.error, 'معرف المهمة غير صالح.');
+
+  // 4. No session means no download.
+  const anonymous = await fetch(`${base}/api/crm/tasks/${ownTask.id}/summary-pdf`);
+  assert.ok(anonymous.status === 401 || anonymous.status === 403, 'an anonymous request is refused');
 });

@@ -3,6 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090812">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)">
+  <link rel="apple-touch-startup-image" href="/images/apple-splash-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Layalin">
   <title>بوابة الموظف — إصدار QR و PDF | Layalin</title>
   <link rel="icon" type="image/jpeg" href="/images/layalin-logo.jpg">
   <link rel="stylesheet" href="/css/styles.css">
@@ -10,28 +20,51 @@
   <script defer src="/js/common.js"></script>
   <script defer src="/js/crm-catalog.js"></script>
   <script defer src="/js/i18n.js"></script>
+  <script defer src="/js/party-offers.js"></script>
+  <script defer src="/js/rg-quote.js"></script>
+  <script defer src="/js/dashboard.js"></script>
+  <script defer src="/js/tickets.js"></script>
+  <script defer src="/js/password-reset.js"></script>
   <script defer src="/js/pages/staff.js"></script>
+  <script defer src="/js/pwa.js"></script>
 </head>
 <body>
   <header class="navbar">
     <div class="navbar-inner">
       <div class="brand">
-        <img class="brand-logo" src="/images/layalin-logo.jpg" alt="LAYALIN">
-        <span>Layalin — الموظف</span>
+        <a class="brand-home" href="/staff.html" aria-label="صفحة الموظف" title="صفحة الموظف">
+          <img class="brand-logo brand-logo-turn" data-brand-logo src="/images/layalin-logo.jpg" alt="LAYALIN">
+        </a>
+        <span class="brand-portal-label" aria-label="Layalin-Staff">Layalin-Staff</span>
+        <span class="brand-user-label hidden" id="staff-user-label"></span>
+        <img class="nav-avatar brand-avatar-image hidden" data-brand-avatar alt="الصورة الشخصية للحساب">
       </div>
-      <div class="nav-actions">
+      <button type="button" class="menu-toggle-btn" data-menu-toggle aria-label="فتح القائمة" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav-actions" data-menu-panel>
+        <button type="button" class="btn btn-secondary btn-sm hidden" id="pwa-install-btn">ثبّت التطبيق</button>
         <button type="button" class="btn btn-secondary btn-sm" id="theme-toggle-btn" title="تبديل الوضع">☀️ فاتح</button>
         <button type="button" class="btn btn-secondary btn-sm" id="lang-toggle-btn" title="Switch Language">EN</button>
         <div id="staff-nav-session" class="nav-actions hidden">
-          <span class="badge badge-review" id="staff-user-label"></span>
+          <span class="nav-avatar-wrap" data-avatar-slot>
+            <img class="nav-avatar hidden" data-avatar-img alt="صورتي">
+            <button type="button" class="nav-avatar-btn" data-avatar-button title="ارفع صورة ليك">الصورة الشخصية</button>
+            <button type="button" class="btn btn-secondary btn-sm nav-avatar-clear-btn hidden" data-avatar-clear title="إزالة الصورة">إزالة</button>
+            <span class="file-pick-name hidden" data-avatar-file-label>لم يتم اختيار صورة</span>
+            <input type="file" accept="image/*" class="hidden" data-avatar-input>
+          </span>
           <button type="button" class="btn btn-secondary btn-sm" id="staff-logout-btn">تسجيل خروج</button>
         </div>
       </div>
     </div>
   </header>
 
+  <aside id="pwa-ios-hint" class="pwa-ios-hint hidden" role="status" aria-live="polite">
+    <span>لتثبيت التطبيق على iPhone أو iPad، اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية».</span>
+    <button type="button" class="btn btn-secondary btn-sm" data-pwa-ios-close aria-label="إغلاق">×</button>
+  </aside>
   <main class="container">
     <section id="staff-login-gate" class="card auth-gate stack-md">
+      <img class="login-brand-mark" src="/images/layalin-logo.jpg" alt="LAYALIN">
       <div>
         <span class="badge badge-review">دخول خاص بالموظفين</span>
         <h1 style="margin:6px 0 4px; font-size:1.45rem;">تسجيل دخول الموظف</h1>
@@ -40,34 +73,52 @@
 
       <form id="staff-login-form" class="stack-sm">
         <div class="form-group">
-          <label class="form-label" for="staff-username">اسم المستخدم</label>
-          <input class="form-control" id="staff-username" type="text" autocomplete="username" required>
+          <label class="form-label" for="staff-username">اسم المستخدم أو البريد أو رقم الموبايل</label>
+          <input class="form-control" id="staff-username" type="text" inputmode="text" autocomplete="username" required>
         </div>
         <div class="form-group">
           <label class="form-label" for="staff-password">كلمة السر</label>
           <input class="form-control" id="staff-password" type="password" autocomplete="current-password" required>
         </div>
         <div id="staff-login-error" class="alert alert-error hidden"></div>
+        <button type="button" class="btn btn-secondary btn-block" data-password-reset-open="staff">نسيت كلمة السر؟</button>
         <button type="submit" class="btn btn-primary btn-block">دخول لوحة الموظف</button>
       </form>
+      <footer class="login-footer">
+        <strong>Layalin</strong>
+        <span><span dir="ltr">&copy; <span data-copyright-year>2026</span> ASCS Company</span> — جميع الحقوق محفوظة</span>
+      </footer>
     </section>
 
     <section id="staff-workspace" class="hidden stack-md" style="margin-top:22px;">
       <div class="row-between">
         <div>
-          <h1 style="margin:0; font-size:1.5rem;">بوابة الموظف — العمليات والـ CRM</h1>
-          <p class="muted" style="margin:2px 0 0; font-size:0.92rem;">مقسّمة إلى قسمين: قسم الحجوزات وإصدار وفحص QR، وقسم الـ CRM وتقويم العمليات القادمة.</p>
+          <h1 style="margin:0; font-size:1.5rem;">Staff Dashboard</h1>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" id="staff-refresh-btn">تحديث</button>
       </div>
 
-      <div class="portal-split-nav" role="tablist" aria-label="أقسام بوابة الموظف">
-        <button type="button" class="portal-half-btn active" data-staff-half="ops">1. الحجوزات، الإيفينتات وتوليد الـ QR</button>
-        <button type="button" class="portal-half-btn" data-staff-half="crm">2. الـ CRM وتقويم العمليات القادمة</button>
+      <div id="staff-cards" class="portal-split-nav staff-cards" aria-label="أقسام بوابة الموظف">
+        <button type="button" class="portal-half-btn" data-staff-open="bookings">1. الحجوزات</button>
+        <button type="button" class="portal-half-btn" data-staff-open="qr">2. فحص وإصدار QR</button>
+        <button type="button" class="portal-half-btn" data-staff-open="offers">3. الحفلات</button>
+
+        <button type="button" class="portal-half-btn" data-staff-open="crm">4. الـ CRM وتقويم العمليات القادمة</button>
+        <button type="button" class="portal-half-btn" data-staff-open="quotes">5. طلب مخصص وباقات رويال جيت</button>
+        <button type="button" class="portal-half-btn" data-staff-open="quote-orders">6. سجل الحجوزات</button>
+        <button type="button" class="portal-half-btn" data-staff-open="reports">7. لوحة أدائي ومبيعاتي</button>
+        <button type="button" class="portal-half-btn" data-staff-open="notifications">8. إشعارات الموظف من المدير</button>
+        <button type="button" class="portal-half-btn" data-staff-open="email">9. إرسال بريد إلكتروني</button>
+        <button type="button" class="portal-half-btn" data-staff-open="tickets">10. حجز التذاكر</button>
+      </div>
+
+      <div id="staff-panel-bar" class="mgr-panel-bar hidden">
+        <button type="button" class="btn btn-secondary btn-sm" id="staff-back-btn">رجوع للأزرار</button>
+        <span class="mgr-panel-title" id="staff-panel-title"></span>
       </div>
 
       <div id="staff-half-ops" class="stack-md">
-      <section class="card stack-sm">
+      <section class="card stack-sm" data-panel="notifications">
         <div class="row-between">
           <h2 class="card-title" style="margin:0;">إشعارات الموظف من المدير</h2>
           <button type="button" class="btn btn-secondary btn-sm" id="staff-mark-read-btn">تحديد كمقروء</button>
@@ -75,9 +126,9 @@
         <div id="staff-notifications" class="stack-sm"></div>
       </section>
 
-      <div class="tabs" id="staff-tabs"></div>
+      <div class="tabs" id="staff-tabs" data-panel="bookings"></div>
 
-      <div class="split-grid">
+      <div class="split-grid" data-panel="bookings">
         <section class="stack-sm">
           <h2 class="card-title" id="staff-bookings-heading">طلبات الحجز والحفلات</h2>
           <div id="staff-bookings-list" class="stack-sm"></div>
@@ -90,14 +141,14 @@
       </div>
 
       <!-- Staff Create Booking (Package or Custom -> notifies Manager) -->
-      <section class="card stack-md" id="staff-create-booking-section">
+      <section class="card stack-md" id="staff-create-booking-section" data-panel="bookings">
         <div class="row-between">
           <div>
             <h2 class="card-title" style="margin:0;">إنشاء طلب حجز جديد من الموظف</h2>
-            <p class="muted" style="margin:2px 0 0; font-size:0.88rem;">اختر باقة من الموجودين أو أنشئ طلباً مخصصاً، وسيصل إشعار فوري للمدير.</p>
           </div>
           <div class="tabs" style="margin:0;">
             <button type="button" class="tab-btn active" id="staff-mode-pkg-btn">اختيار باقة</button>
+            <button type="button" class="tab-btn" id="staff-party-offer-btn">عرض حفلة جديدة</button>
             <button type="button" class="tab-btn" id="staff-mode-custom-btn">طلب مخصص</button>
             <button type="button" class="tab-btn" id="staff-mode-offer-btn">عرض باقة جديد</button>
           </div>
@@ -110,7 +161,7 @@
             <div id="staff-selected-pkg-preview" class="selected-pkg-preview">
               <img id="staff-selected-pkg-img" src="/images/pkg-royal-wedding.jpg" alt="الباقة المختارة" />
               <div class="selected-pkg-details" style="flex:1;">
-                <strong id="staff-selected-pkg-title">باقة الزفاف)</strong>
+                <strong id="staff-selected-pkg-title">باقة الزفاف</strong>
                 <span id="staff-selected-pkg-meta">قاعة جراند ستار -اسيوط — 32,000 ج.م</span>
               </div>
               <div style="display:flex; gap:6px; flex-shrink:0;">
@@ -149,14 +200,14 @@
 
             <div class="form-grid">
               <div class="form-group">
-                <span class="form-label">هل تريد كراسي؟</span>
+                <span class="form-label">كراسي</span>
                 <div class="choice-pills">
                   <label class="choice-pill"><input type="radio" name="staffWantsChairs" value="yes" checked><span>نعم</span></label>
                   <label class="choice-pill"><input type="radio" name="staffWantsChairs" value="no"><span>لا</span></label>
                 </div>
               </div>
               <div class="form-group">
-                <span class="form-label">هل تريد ساوند سيستيم؟</span>
+                <span class="form-label">ساوند سيستيم <span class="muted tabular" id="staff-sound-unit-label"></span></span>
                 <div class="choice-pills">
                   <label class="choice-pill"><input type="radio" name="staffWantsSound" value="yes" checked><span>نعم</span></label>
                   <label class="choice-pill"><input type="radio" name="staffWantsSound" value="no"><span>لا</span></label>
@@ -166,7 +217,7 @@
 
             <div id="staff-chairs-details" class="form-grid">
               <div class="form-group">
-                <label class="form-label" for="staff-chair-style">شكل الكراسي</label>
+                <label class="form-label" for="staff-chair-style">شكل الكراسي <span class="muted tabular" id="staff-chair-price-label"></span></label>
                 <select class="form-control" id="staff-chair-style">
                   <option value="كراسي شيفاري ذهبي">كراسي شيفاري ذهبي</option>
                   <option value="كراسي أبيض مبطن">كراسي أبيض مبطن</option>
@@ -196,7 +247,7 @@
           </div>
 
           <div class="form-group">
-            <span class="form-label">عاوز خدمة تصوير؟ <span class="muted tabular" id="staff-photo-price-label">(+2,000 ج.م)</span></span>
+            <span class="form-label">خدمة التصوير <span class="muted tabular" id="staff-photo-price-label"></span></span>
             <div class="choice-pills">
               <label class="choice-pill"><input type="radio" name="staffWantsPhotography" value="yes"><span>نعم</span></label>
               <label class="choice-pill"><input type="radio" name="staffWantsPhotography" value="no" checked><span>لا</span></label>
@@ -206,18 +257,23 @@
           <div class="form-grid">
             <div class="form-group">
               <label class="form-label" for="staff-customer-name">اسم العميل</label>
-              <input class="form-control" id="staff-customer-name" type="text" placeholder="اسم العميل (اختياري)">
+              <input class="form-control" id="staff-customer-name" type="text">
             </div>
             <div class="form-group">
               <label class="form-label" for="staff-customer-phone">هاتف العميل</label>
-              <input class="form-control tabular" id="staff-customer-phone" type="tel" placeholder="010xxxxxxxx">
+              <input class="form-control tabular" id="staff-customer-phone" type="tel">
             </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="staff-customer-email">ايميل العميل</label>
+            <input class="form-control" id="staff-customer-email" type="email" dir="ltr">
           </div>
 
           <div class="form-grid">
             <div class="form-group">
               <label class="form-label" for="staff-party-title">عنوان المناسبة</label>
-              <input class="form-control" id="staff-party-title" type="text" required placeholder="مثال: حفل خطوبة أو عيد ميلاد">
+              <input class="form-control" id="staff-party-title" type="text" required>
             </div>
             <div class="form-group">
               <label class="form-label" for="staff-requested-date">التاريخ المطلوب</label>
@@ -232,7 +288,7 @@
             </div>
             <div class="form-group">
               <label class="form-label" for="staff-booking-notes">ملاحظات</label>
-              <input class="form-control" id="staff-booking-notes" type="text" placeholder="تفاصيل إضافية...">
+              <input class="form-control" id="staff-booking-notes" type="text">
             </div>
           </div>
 
@@ -241,7 +297,10 @@
               <span class="muted" style="font-size:0.85rem;">السعر المقدر:</span>
               <strong id="staff-booking-price-preview" class="tabular" style="font-size:1.15rem; color:var(--accent-primary);">0 ج.م</strong>
             </div>
-            <button type="submit" class="btn btn-primary">إرسال طلب الحجز للمدير</button>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-secondary" id="staff-booking-pdf-btn">تحميل PDF</button>
+              <button type="submit" class="btn btn-primary">إرسال طلب الحجز للمدير</button>
+            </div>
           </div>
         </form>
 
@@ -259,6 +318,7 @@
               <div style="display:flex; gap:6px; align-items:center;">
                 <select class="form-control" id="staff-offer-venue" style="flex:1;"></select>
                 <button type="button" class="btn btn-secondary btn-sm" id="staff-add-venue-btn">+ إضافة</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="staff-edit-venue-btn" title="تعديل اسم المكان المحدد">تعديل</button>
               </div>
               <div id="staff-venue-editor" class="hidden" style="display:flex; gap:6px; margin-top:6px;">
                 <input class="form-control" id="staff-venue-custom-input" type="text" placeholder="اسم المكان أو القاعة الجديدة..." style="flex:1;">
@@ -315,7 +375,7 @@
             </div>
             <div class="form-group">
               <label class="form-label" for="staff-offer-time">الفترة / الوقت</label>
-              <input class="form-control" id="staff-offer-time" type="text" value="حسب الاتفاق" placeholder="مثال: مسائية (6:00 م - 11:00 م)">
+              <select class="form-control" id="staff-offer-time"></select>
             </div>
           </div>
 
@@ -326,7 +386,7 @@
 
           <div class="form-group">
             <label class="form-label" for="staff-offer-image-file">رفع صورة للمكان من جهازك <span class="muted" id="staff-offer-image-hint">(مطلوبة عند الإنشاء، واختيارية عند التعديل)</span></label>
-            <input class="form-control" id="staff-offer-image-file" type="file" accept="image/*">
+            <label class="file-pick" for="staff-offer-image-file"><span class="file-pick-btn">اختر صورة</span><span class="file-pick-name" data-file-name-for="staff-offer-image-file">لم يتم اختيار صورة</span><input class="file-pick-input" id="staff-offer-image-file" type="file" accept="image/*"></label>
             <div id="staff-offer-image-preview-box" class="custom-venue-preview hidden" style="margin-top:8px;">
               <img id="staff-offer-image-preview" src="" alt="معاينة صورة المكان">
             </div>
@@ -336,14 +396,35 @@
             <span class="muted" style="font-size:0.86rem;">سيظهر هذا العرض مباشرة في قائمة الباقات للعملاء والمدير.</span>
             <div style="display:flex; gap:8px;">
               <button type="button" class="btn btn-secondary hidden" id="staff-offer-cancel-edit-btn">إلغاء التعديل</button>
+              <button type="button" class="btn btn-secondary" id="staff-offer-pdf-btn">تحميل PDF</button>
               <button type="submit" class="btn btn-gold" id="staff-offer-submit-btn">حفظ ونشر عرض الباقة</button>
             </div>
           </div>
         </form>
       </section>
+      <!-- Party offers: «عرض حفلة جديدة» -->
+      <section class="card stack-md hidden" id="staff-party-offer-section" data-panel="offers">
+        <div class="row-between">
+          <div>
+            <h2 class="card-title" style="margin:0;">عرض حفلة جديدة</h2>
+            <span class="muted" style="font-size:0.86rem;">المكان والموعد ونوع الجمهور وسعر التذكرة وصورة — يظهر عند المدير والموظف وفي صفحة العملاء.</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="staff-party-offer-close-btn">إغلاق</button>
+        </div>
+        <div id="staff-party-offer-form"></div>
+      </section>
+
+      <section class="card stack-md" id="staff-party-offers-card" data-panel="offers">
+        <div class="row-between">
+          <h2 class="card-title" style="margin:0;">عروض الحفلات المنشورة</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="staff-party-offers-refresh-btn">تحديث</button>
+        </div>
+        <div id="staff-party-offers-list" class="party-offers-grid"></div>
+      </section>
+
 
       <!-- Staff Email Center -->
-      <section class="card stack-md" id="staff-email-section">
+      <section class="card stack-md" id="staff-email-section" data-panel="email">
         <div class="row-between">
           <div>
             <h2 class="card-title" style="margin:0;">إرسال بريد إلكتروني (Email)</h2>
@@ -382,7 +463,7 @@
       </section>
 
       <!-- Staff QR Camera Scanner -->
-      <section id="camera-view" class="split-grid">
+      <section id="camera-view" class="split-grid" data-panel="qr">
         <div class="card stack-md">
           <div>
             <h2 class="card-title">كاميرا فحص دخول المدعوين (QR)</h2>
@@ -409,7 +490,7 @@
 
           <div class="form-group">
             <label class="form-label" for="qr-image-file">أو ارفع صورة كود QR للفحص</label>
-            <input class="form-control" id="qr-image-file" type="file" accept="image/*">
+            <label class="file-pick" for="qr-image-file"><span class="file-pick-btn">اختر صورة QR</span><span class="file-pick-name" data-file-name-for="qr-image-file">لم يتم اختيار صورة</span><input class="file-pick-input" id="qr-image-file" type="file" accept="image/*"></label>
           </div>
 
           <form id="manual-verify-form" class="stack-sm">
@@ -431,8 +512,8 @@
       </div>
 
       <!-- Half 2: Staff CRM & Upcoming Operations Calendar (Assigned by Manager) -->
-      <div id="staff-half-crm" class="stack-md hidden">
-      <section class="card stack-md" id="staff-crm-section">
+      <div id="staff-half-crm" class="stack-md">
+      <section class="card stack-md" id="staff-crm-section" data-panel="crm">
         <div class="crm-xlsx-banner">
           <div>
             <span class="badge badge-orange">CRM &amp; UPCOMING CALENDAR</span>
@@ -475,13 +556,91 @@
         </div>
       </section>
       </div>
+
+      <div id="staff-half-quotes" class="stack-md">
+        <section class="card stack-md" id="staff-rg-section" data-panel="quotes">
+          <div class="row-between">
+            <div>
+              <h2 class="card-title" style="margin:0;">رويال جيت — طلب مخصص وباقات</h2>
+              <p class="muted" style="margin:2px 0 0; font-size:0.88rem;">اختار القاعة والبنود واطلع الطلب PDF، أو كوّن باقة جديدة من نفس القوائم.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="staff-rg-refresh-btn">تحديث القوائم</button>
+          </div>
+          <div id="staff-rg-mount"></div>
+        </section>
+      </div>
+      <section class="card stack-md" id="staff-quote-orders-section" data-panel="quote-orders">
+        <div class="row-between">
+          <div>
+            <h2 class="card-title" style="margin:0;">سجل الحجوزات</h2>
+            <p class="muted" style="margin:2px 0 0; font-size:0.88rem;">كل الحجوزات المسجلة على الموقع، بما فيها حفلات العملاء والتذاكر وطلبات رويال جيت.</p>
+          </div>
+          <label class="form-label">النوع
+            <select class="form-control" id="staff-bookings-log-filter">
+              <option value="all">الكل</option>
+              <option value="event">حجوزات الحفلات</option>
+              <option value="ticket">التذاكر</option>
+              <option value="quote">طلبات رويال جيت</option>
+            </select>
+          </label>
+        </div>
+        <div id="staff-bookings-log-list" class="stack-sm"><div class="muted">جاري تحميل السجل…</div></div>
+      </section>
+      <div id="staff-tickets-panel" class="stack-md hidden" data-panel="tickets">
+        <section class="card stack-md">
+          <div class="row-between">
+            <div>
+              <h2 class="card-title" style="margin:0;">حجز التذاكر</h2>
+              <p class="muted" style="margin:2px 0 0; font-size:0.88rem;">اختار الحفلة والعميل وطريقة الدفع، وسجّل الدفع عشان تذاكر الـ QR تتولد.</p>
+            </div>
+          </div>
+          <div id="staff-tickets-mount"></div>
+        </section>
+      </div>
+
+      <div id="staff-half-dash" class="stack-md dash-light hidden" data-panel="reports">
+        <section class="card stack-md">
+          <div class="row-between">
+            <div>
+              <h2 class="card-title" style="margin:0;">لوحة أدائي ومبيعاتي</h2>
+              <p class="muted" style="margin:2px 0 0; font-size:0.88rem;">أرقامك أنت فقط: مبيعاتك، تارجت الشهر، ونسبة تحقيقه، وحجوزاتك.</p>
+            </div>
+            <div class="dash-controls">
+              <input type="month" id="staff-dash-month" class="form-control" />
+              <button type="button" class="btn btn-secondary btn-sm" id="staff-dash-refresh">تحديث</button>
+            </div>
+          </div>
+          <div id="staff-dash-body"></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="modal-backdrop hidden" data-password-reset-modal="staff" role="dialog" aria-modal="true" aria-labelledby="staff-reset-title">
+      <div class="modal-card stack-sm">
+        <div class="row-between"><h2 class="card-title" id="staff-reset-title" style="margin:0;">إعادة تعيين كلمة السر</h2><button type="button" class="btn btn-secondary btn-sm" data-password-reset-close="staff" aria-label="إغلاق">×</button></div>
+        <p class="muted" style="margin:0;">أدخل البريد الإلكتروني المسجل في قاعدة البيانات. الرمز صالح لمدة 10 دقائق ويستخدم مرة واحدة.</p>
+        <form class="stack-sm" data-password-reset-form="staff">
+          <div class="form-group"><label class="form-label" for="staff-reset-identifier">البريد الإلكتروني المسجل في قاعدة البيانات</label><input class="form-control" id="staff-reset-identifier" name="identifier" type="email" autocomplete="email" required></div>
+          <button type="button" class="btn btn-secondary btn-block" data-password-reset-send="staff">إرسال كود التحقق</button>
+          <div data-password-reset-code-panel="staff" class="stack-sm hidden">
+            <div class="form-group"><label class="form-label" for="staff-reset-code">كود التحقق</label><input class="form-control tabular" id="staff-reset-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></div>
+            <div class="form-group"><label class="form-label" for="staff-reset-password">كلمة السر الجديدة</label><input class="form-control" id="staff-reset-password" name="newPassword" type="password" autocomplete="new-password" minlength="8"></div>
+            <div class="form-group"><label class="form-label" for="staff-reset-password-confirm">تأكيد كلمة السر</label><input class="form-control" id="staff-reset-password-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8"></div>
+            <button type="submit" class="btn btn-primary btn-block">تأكيد وتغيير كلمة السر</button>
+          </div>
+          <div class="alert alert-error hidden" data-password-reset-error="staff"></div>
+          <div class="alert alert-success hidden" data-password-reset-status="staff" role="status"></div>
+        </form>
+      </div>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="site-footer-inner">
       <div class="footer-brand">
-        <img class="footer-logo" src="/images/layalin-logo.jpg" alt="LAYALIN">
+        <a class="brand-home" href="/staff.html" aria-label="صفحة الموظف" title="صفحة الموظف">
+          <img class="footer-logo" src="/images/layalin-logo.jpg" alt="LAYALIN">
+        </a>
       </div>
       <div class="footer-rights">&copy; All rights reserved by ASCS Company</div>
     </div>
