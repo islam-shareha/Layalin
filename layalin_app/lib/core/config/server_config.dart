@@ -1,0 +1,62 @@
+import 'dart:io';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Persists and normalizes the Layalin backend base URL across sessions.
+class ServerConfig {
+  /// SharedPreferences key used to store the normalized server base URL.
+  static const String storageKey = 'layalin_server_base_url';
+
+  final SharedPreferences _prefs;
+  final bool _isAndroid;
+
+  /// Creates a [ServerConfig] backed by [SharedPreferences].
+  ServerConfig(this._prefs, {bool? isAndroid})
+      : _isAndroid = isAndroid ?? Platform.isAndroid;
+
+  /// Returns the currently configured base URL, or the platform default.
+  String get baseUrl {
+    final stored = _prefs.getString(storageKey);
+    if (stored != null && stored.trim().isNotEmpty) {
+      try {
+        return normalizeUrl(stored);
+      } on FormatException {
+        // Fall back to default if persisted data is malformed.
+      }
+    }
+    return defaultBaseUrl(isAndroid: _isAndroid);
+  }
+
+  /// Validates, normalizes, and persists [rawUrl] to local storage.
+  Future<void> setBaseUrl(String rawUrl) async {
+    final normalized = normalizeUrl(rawUrl);
+    await _prefs.setString(storageKey, normalized);
+  }
+
+  /// Validates and normalizes a user-provided HTTP/HTTPS server URL.
+  static String normalizeUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty || RegExp(r'\s').hasMatch(trimmed)) {
+      throw const FormatException('Invalid server URL');
+    }
+
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        uri.userInfo.isNotEmpty) {
+      throw const FormatException(
+        'Server URL must be a valid http or https address',
+      );
+    }
+
+    final cleanPath = uri.path.replaceFirst(RegExp(r'/+$'), '');
+    return uri.replace(path: cleanPath).toString();
+  }
+
+  /// Returns the default local backend URL for the current platform.
+  static String defaultBaseUrl({bool isAndroid = false}) =>
+      isAndroid ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
+}
