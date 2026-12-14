@@ -8,7 +8,10 @@ import '../../../core/widgets/adaptive_shell.dart';
 import '../../../core/widgets/async_state_view.dart';
 import '../models/customer_models.dart';
 import 'events_home_tab.dart';
+import 'my_bookings_tab.dart';
 import 'party_booking_tab.dart';
+import 'reviews_sheet.dart';
+import 'tickets_tab.dart';
 
 /// Main customer portal shell adapting between `< 720dp` and `>= 720dp`
 /// and gating tabs dynamically against `PortalVisibility.client`.
@@ -70,6 +73,24 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
           label: strings.t('book_party'),
           icon: Icons.celebration_outlined,
         ),
+      if (vis.clientEnabled('gallery') || vis.clientEnabled('party_offers'))
+        NavDestinationItem(
+          id: 'tickets',
+          label: strings.t('tickets_tab'),
+          icon: Icons.confirmation_num_outlined,
+        ),
+      if (vis.clientEnabled('my_bookings'))
+        NavDestinationItem(
+          id: 'my_bookings',
+          label: strings.t('my_bookings_tab'),
+          icon: Icons.receipt_long_outlined,
+        ),
+      if (vis.clientEnabled('reviews'))
+        NavDestinationItem(
+          id: 'reviews',
+          label: strings.t('reviews_tab'),
+          icon: Icons.rate_review_outlined,
+        ),
     ];
 
     final activeId = destinations.any((d) => d.id == _selectedTab)
@@ -81,8 +102,17 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
       case 'book':
         body = PartyBookingTab(
           initialEvent: _preselectedEvent,
-          onBooked: () => setState(() => _selectedTab = 'events'),
+          onBooked: () => setState(
+            () => _selectedTab =
+                vis.clientEnabled('my_bookings') ? 'my_bookings' : 'events',
+          ),
         );
+      case 'tickets':
+        body = const TicketsTab();
+      case 'my_bookings':
+        body = const MyBookingsTab();
+      case 'reviews':
+        body = const ReviewsSheet();
       case 'events':
       default:
         body = EventsHomeTab(
@@ -91,6 +121,10 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
                     _preselectedEvent = event;
                     _selectedTab = 'book';
                   })
+              : null,
+          onSelectOffer: (vis.clientEnabled('gallery') ||
+                  vis.clientEnabled('party_offers'))
+              ? (_) => setState(() => _selectedTab = 'tickets')
               : null,
         );
     }

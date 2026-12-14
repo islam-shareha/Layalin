@@ -746,3 +746,540 @@ double _toDouble(dynamic value, [double fallback = 0]) {
   if (value is num) return value.toDouble();
   return double.tryParse(value?.toString() ?? '') ?? fallback;
 }
+
+/// Ticketed upcoming event item from `GET /api/tickets/upcoming`.
+@immutable
+class TicketEventOption {
+  final int id;
+  final String title;
+  final String category;
+  final String venueName;
+  final String eventDate;
+  final String timeSlot;
+  final int? capacity;
+  final String imageUrl;
+  final double ticketPrice;
+  final int ticketLimit;
+  final int sold;
+  final int? remaining;
+
+  const TicketEventOption({
+    required this.id,
+    required this.title,
+    this.category = '',
+    required this.venueName,
+    required this.eventDate,
+    this.timeSlot = '',
+    this.capacity,
+    this.imageUrl = '',
+    required this.ticketPrice,
+    this.ticketLimit = 0,
+    this.sold = 0,
+    this.remaining,
+  });
+
+  bool get isSoldOut => remaining != null && remaining! <= 0;
+
+  factory TicketEventOption.fromJson(Map<String, dynamic> json) {
+    return TicketEventOption(
+      id: _toInt(json['id']),
+      title: (json['title'] ?? '').toString(),
+      category: (json['category'] ?? '').toString(),
+      venueName: (json['venueName'] ?? json['venue_name'] ?? '').toString(),
+      eventDate: (json['eventDate'] ?? json['event_date'] ?? '').toString(),
+      timeSlot: (json['timeSlot'] ?? json['time_slot'] ?? '').toString(),
+      capacity: json['capacity'] == null ? null : _toInt(json['capacity']),
+      imageUrl: (json['imageUrl'] ?? json['image_url'] ?? '').toString(),
+      ticketPrice: _toDouble(json['ticketPrice'] ?? json['ticket_price']),
+      ticketLimit: _toInt(json['ticketLimit'] ?? json['ticket_limit']),
+      sold: _toInt(json['sold']),
+      remaining: json['remaining'] == null ? null : _toInt(json['remaining']),
+    );
+  }
+}
+
+/// Ticket payment instructions/availability returned by `GET /api/tickets/upcoming`.
+@immutable
+class TicketSettings {
+  final String instapayNumber;
+  final String fawryCode;
+  final bool instapayEnabled;
+  final bool fawryEnabled;
+  final bool paymobEnabled;
+
+  const TicketSettings({
+    this.instapayNumber = '',
+    this.fawryCode = '',
+    this.instapayEnabled = true,
+    this.fawryEnabled = false,
+    this.paymobEnabled = false,
+  });
+
+  factory TicketSettings.fromJson(Map<String, dynamic> json) {
+    final settings = json['settings'] is Map
+        ? Map<String, dynamic>.from(json['settings'] as Map)
+        : json;
+    final payable = json['payableMethods'] is Map
+        ? Map<String, dynamic>.from(json['payableMethods'] as Map)
+        : const <String, dynamic>{};
+    return TicketSettings(
+      instapayNumber: (settings['instapayNumber'] ?? '').toString(),
+      fawryCode: (settings['fawryCode'] ?? '').toString(),
+      instapayEnabled: payable['instapay'] != false,
+      fawryEnabled: payable['fawry'] == true,
+      paymobEnabled: payable['paymob'] == true,
+    );
+  }
+}
+
+/// Combined response from `GET /api/tickets/upcoming`.
+@immutable
+class UpcomingTicketsCatalog {
+  final List<TicketEventOption> events;
+  final TicketSettings settings;
+
+  const UpcomingTicketsCatalog({
+    required this.events,
+    required this.settings,
+  });
+}
+
+/// Payment metadata returned by `POST /api/tickets`.
+@immutable
+class TicketPaymentInfo {
+  final String mode;
+  final String status;
+  final String providerRef;
+  final String? redirectUrl;
+  final String instructions;
+
+  const TicketPaymentInfo({
+    required this.mode,
+    required this.status,
+    this.providerRef = '',
+    this.redirectUrl,
+    this.instructions = '',
+  });
+
+  factory TicketPaymentInfo.fromJson(Map<String, dynamic> json) {
+    final rawRedirect = json['redirectUrl']?.toString().trim();
+    return TicketPaymentInfo(
+      mode: (json['mode'] ?? 'manual').toString(),
+      status: (json['status'] ?? 'pending').toString(),
+      providerRef: (json['providerRef'] ?? '').toString(),
+      redirectUrl:
+          (rawRedirect != null && rawRedirect.isNotEmpty) ? rawRedirect : null,
+      instructions: (json['instructions'] ?? '').toString(),
+    );
+  }
+}
+
+/// Guest QR pass attached to a booking or ticket order.
+@immutable
+class GuestPassItem {
+  final int id;
+  final int bookingId;
+  final String guestName;
+  final String qrToken;
+  final int scanCount;
+  final String pdfUrl;
+
+  const GuestPassItem({
+    required this.id,
+    required this.bookingId,
+    required this.guestName,
+    required this.qrToken,
+    this.scanCount = 0,
+    this.pdfUrl = '',
+  });
+
+  factory GuestPassItem.fromJson(Map<String, dynamic> json) {
+    final id = _toInt(json['id']);
+    return GuestPassItem(
+      id: id,
+      bookingId: _toInt(json['booking_id'] ?? json['bookingId']),
+      guestName: (json['guest_name'] ?? json['guestName'] ?? '').toString(),
+      qrToken: (json['qr_token'] ?? json['qrToken'] ?? '').toString(),
+      scanCount: _toInt(json['scan_count'] ?? json['scanCount']),
+      pdfUrl: (json['pdfUrl'] ?? '/api/passes/$id/pdf').toString(),
+    );
+  }
+}
+
+/// Customer ticket order returned by `POST /api/tickets` and `GET /api/tickets/mine`.
+@immutable
+class TicketOrder {
+  final int id;
+  final String bookingCode;
+  final String partyTitle;
+  final String requestedDate;
+  final String timeSlot;
+  final String venueName;
+  final int ticketCount;
+  final double totalPrice;
+  final String paymentMethod;
+  final String paymentStatus;
+  final String paymentReference;
+  final String status;
+  final List<GuestPassItem> passes;
+
+  const TicketOrder({
+    required this.id,
+    required this.bookingCode,
+    required this.partyTitle,
+    this.requestedDate = '',
+    this.timeSlot = '',
+    this.venueName = '',
+    required this.ticketCount,
+    required this.totalPrice,
+    required this.paymentMethod,
+    required this.paymentStatus,
+    this.paymentReference = '',
+    required this.status,
+    this.passes = const [],
+  });
+
+  factory TicketOrder.fromJson(Map<String, dynamic> json) {
+    final rawPasses = json['passes'];
+    final passes = rawPasses is List
+        ? rawPasses
+            .whereType<Map>()
+            .map((e) => GuestPassItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList(growable: false)
+        : const <GuestPassItem>[];
+    return TicketOrder(
+      id: _toInt(json['id']),
+      bookingCode: (json['booking_code'] ?? json['bookingCode'] ?? '').toString(),
+      partyTitle: (json['party_title'] ?? json['partyTitle'] ?? '').toString(),
+      requestedDate:
+          (json['requested_date'] ?? json['requestedDate'] ?? '').toString(),
+      timeSlot: (json['time_slot'] ?? json['timeSlot'] ?? '').toString(),
+      venueName: (json['venue_name'] ?? json['venueName'] ?? '').toString(),
+      ticketCount: _toInt(json['ticket_count'] ?? json['ticketCount'], 1),
+      totalPrice: _toDouble(json['total_price'] ?? json['totalPrice']),
+      paymentMethod:
+          (json['payment_method'] ?? json['paymentMethod'] ?? '').toString(),
+      paymentStatus:
+          (json['payment_status'] ?? json['paymentStatus'] ?? 'pending')
+              .toString(),
+      paymentReference:
+          (json['payment_reference'] ?? json['paymentReference'] ?? '')
+              .toString(),
+      status: (json['status'] ?? 'pending_manager').toString(),
+      passes: passes,
+    );
+  }
+}
+
+/// Request payload for `POST /api/tickets` (supports `promoCode`, `referralCode`, `redeemPoints`).
+@immutable
+class TicketPurchasePayload {
+  final int? eventId;
+  final int? offerId;
+  final int tickets;
+  final String method;
+  final String? transferImage;
+  final String promoCode;
+  final String referralCode;
+  final int redeemPoints;
+  final String notes;
+
+  const TicketPurchasePayload({
+    this.eventId,
+    this.offerId,
+    required this.tickets,
+    required this.method,
+    this.transferImage,
+    this.promoCode = '',
+    this.referralCode = '',
+    this.redeemPoints = 0,
+    this.notes = '',
+  });
+
+  Map<String, dynamic> toJson() {
+    final cleanPromo = promoCode.trim();
+    final cleanReferral = referralCode.trim();
+    final cleanNotes = notes.trim();
+    final cleanImage = transferImage?.trim() ?? '';
+
+    return <String, dynamic>{
+      if (eventId != null) 'eventId': eventId,
+      if (offerId != null) 'offerId': offerId,
+      'tickets': tickets,
+      'method': method.trim().toLowerCase(),
+      if (cleanImage.isNotEmpty) 'transferImage': cleanImage,
+      if (cleanPromo.isNotEmpty) 'promoCode': cleanPromo,
+      if (cleanReferral.isNotEmpty) 'referralCode': cleanReferral,
+      if (redeemPoints > 0) 'redeemPoints': redeemPoints,
+      if (cleanNotes.isNotEmpty) 'notes': cleanNotes,
+    };
+  }
+}
+
+/// Response from `POST /api/tickets`.
+@immutable
+class TicketPurchaseResult {
+  final TicketOrder booking;
+  final TicketPaymentInfo payment;
+  final TicketSettings settings;
+
+  const TicketPurchaseResult({
+    required this.booking,
+    required this.payment,
+    required this.settings,
+  });
+}
+
+/// Waitlist entry from `/api/tickets/waitlist*`.
+@immutable
+class WaitlistEntry {
+  final int id;
+  final int? eventId;
+  final int? offerId;
+  final int ticketsWanted;
+  final String status;
+  final String partyTitle;
+  final String eventDate;
+
+  const WaitlistEntry({
+    required this.id,
+    this.eventId,
+    this.offerId,
+    required this.ticketsWanted,
+    required this.status,
+    this.partyTitle = '',
+    this.eventDate = '',
+  });
+
+  factory WaitlistEntry.fromJson(Map<String, dynamic> json) {
+    return WaitlistEntry(
+      id: _toInt(json['id']),
+      eventId: json['event_id'] == null ? null : _toInt(json['event_id']),
+      offerId: json['offer_id'] == null ? null : _toInt(json['offer_id']),
+      ticketsWanted: _toInt(json['tickets_wanted'] ?? json['ticketsWanted'], 1),
+      status: (json['status'] ?? 'waiting').toString(),
+      partyTitle: (json['party_title'] ?? json['partyTitle'] ?? '').toString(),
+      eventDate: (json['event_date'] ?? json['eventDate'] ?? '').toString(),
+    );
+  }
+}
+
+/// Loyalty transaction from `GET /api/loyalty/me`.
+@immutable
+class LoyaltyTransaction {
+  final int id;
+  final int points;
+  final String reason;
+  final String createdAt;
+
+  const LoyaltyTransaction({
+    required this.id,
+    required this.points,
+    required this.reason,
+    this.createdAt = '',
+  });
+
+  factory LoyaltyTransaction.fromJson(Map<String, dynamic> json) {
+    return LoyaltyTransaction(
+      id: _toInt(json['id']),
+      points: _toInt(json['points']),
+      reason: (json['reason'] ?? '').toString(),
+      createdAt: (json['created_at'] ?? json['createdAt'] ?? '').toString(),
+    );
+  }
+}
+
+/// Loyalty profile & referral code from `GET /api/loyalty/me`.
+@immutable
+class LoyaltyProfile {
+  final String referralCode;
+  final int loyaltyPoints;
+  final double pointValueEgp;
+  final List<LoyaltyTransaction> transactions;
+
+  const LoyaltyProfile({
+    required this.referralCode,
+    required this.loyaltyPoints,
+    this.pointValueEgp = 1,
+    this.transactions = const [],
+  });
+
+  factory LoyaltyProfile.fromJson(Map<String, dynamic> json) {
+    final rawTx = json['transactions'];
+    final tx = rawTx is List
+        ? rawTx
+            .whereType<Map>()
+            .map((e) => LoyaltyTransaction.fromJson(Map<String, dynamic>.from(e)))
+            .toList(growable: false)
+        : const <LoyaltyTransaction>[];
+    return LoyaltyProfile(
+      referralCode: (json['referralCode'] ?? '').toString(),
+      loyaltyPoints: _toInt(json['loyaltyPoints']),
+      pointValueEgp: _toDouble(json['pointValueEgp'], 1),
+      transactions: tx,
+    );
+  }
+}
+
+/// Referral validation response from `POST /api/loyalty/validate-referral`.
+@immutable
+class ReferralValidationResult {
+  final bool valid;
+  final String code;
+  final String referrerName;
+  final double discountAmount;
+
+  const ReferralValidationResult({
+    required this.valid,
+    required this.code,
+    this.referrerName = '',
+    this.discountAmount = 0,
+  });
+
+  factory ReferralValidationResult.fromJson(Map<String, dynamic> json) {
+    return ReferralValidationResult(
+      valid: json['valid'] == true,
+      code: (json['code'] ?? '').toString(),
+      referrerName: (json['referrerName'] ?? '').toString(),
+      discountAmount: _toDouble(json['discountAmount']),
+    );
+  }
+}
+
+/// Detailed customer booking item from `GET /api/bookings/mine`.
+@immutable
+class CustomerBookingSummary {
+  final int id;
+  final String bookingCode;
+  final String partyTitle;
+  final String requestedDate;
+  final int guestCount;
+  final double totalPrice;
+  final String status;
+  final String managerNote;
+  final String venueName;
+  final String timeSlot;
+  final String bookingType;
+  final List<GuestPassItem> passes;
+
+  const CustomerBookingSummary({
+    required this.id,
+    required this.bookingCode,
+    required this.partyTitle,
+    required this.requestedDate,
+    required this.guestCount,
+    required this.totalPrice,
+    required this.status,
+    this.managerNote = '',
+    this.venueName = '',
+    this.timeSlot = '',
+    this.bookingType = 'package',
+    this.passes = const [],
+  });
+
+  bool get canCancel => status != 'cancelled' && status != 'rejected' && status != 'completed';
+
+  factory CustomerBookingSummary.fromJson(Map<String, dynamic> json) {
+    final rawPasses = json['passes'];
+    final passes = rawPasses is List
+        ? rawPasses
+            .whereType<Map>()
+            .map((e) => GuestPassItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList(growable: false)
+        : const <GuestPassItem>[];
+    return CustomerBookingSummary(
+      id: _toInt(json['id']),
+      bookingCode: (json['booking_code'] ?? json['bookingCode'] ?? '').toString(),
+      partyTitle: (json['party_title'] ?? json['partyTitle'] ?? '').toString(),
+      requestedDate:
+          (json['requested_date'] ?? json['requestedDate'] ?? '').toString(),
+      guestCount: _toInt(json['guest_count'] ?? json['guestCount']),
+      totalPrice: _toDouble(json['total_price'] ?? json['totalPrice']),
+      status: (json['status'] ?? 'pending_manager').toString(),
+      managerNote: (json['manager_note'] ?? json['managerNote'] ?? '').toString(),
+      venueName: (json['venue_name'] ?? json['venueName'] ?? '').toString(),
+      timeSlot: (json['time_slot'] ?? json['timeSlot'] ?? '').toString(),
+      bookingType: (json['booking_type'] ?? json['bookingType'] ?? 'package').toString(),
+      passes: passes,
+    );
+  }
+}
+
+/// Notification item from `GET /api/notifications`.
+@immutable
+class AppNotification {
+  final int id;
+  final int? bookingId;
+  final String title;
+  final String message;
+  final bool isRead;
+  final String createdAt;
+
+  const AppNotification({
+    required this.id,
+    this.bookingId,
+    required this.title,
+    required this.message,
+    required this.isRead,
+    this.createdAt = '',
+  });
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) {
+    return AppNotification(
+      id: _toInt(json['id']),
+      bookingId: json['booking_id'] == null ? null : _toInt(json['booking_id']),
+      title: (json['title'] ?? '').toString(),
+      message: (json['message'] ?? '').toString(),
+      isRead: json['is_read'] == true || json['isRead'] == true,
+      createdAt: (json['created_at'] ?? json['createdAt'] ?? '').toString(),
+    );
+  }
+}
+
+/// Customer review item from `GET /api/reviews` and `POST /api/reviews`.
+@immutable
+class CustomerReview {
+  final int id;
+  final String customerName;
+  final int rating;
+  final String comment;
+  final String partyType;
+  final String createdAt;
+
+  const CustomerReview({
+    required this.id,
+    required this.customerName,
+    required this.rating,
+    required this.comment,
+    this.partyType = '',
+    this.createdAt = '',
+  });
+
+  factory CustomerReview.fromJson(Map<String, dynamic> json) {
+    return CustomerReview(
+      id: _toInt(json['id']),
+      customerName:
+          (json['customer_name'] ?? json['customerName'] ?? '').toString(),
+      rating: _toInt(json['rating'], 5),
+      comment: (json['comment'] ?? '').toString(),
+      partyType: (json['party_type'] ?? json['partyType'] ?? '').toString(),
+      createdAt: (json['created_at'] ?? json['createdAt'] ?? '').toString(),
+    );
+  }
+}
+
+/// Paginated customer reviews summary from `GET /api/reviews`.
+@immutable
+class ReviewsPage {
+  final List<CustomerReview> reviews;
+  final double averageRating;
+  final int count;
+  final CursorPagination pagination;
+
+  const ReviewsPage({
+    required this.reviews,
+    required this.averageRating,
+    required this.count,
+    required this.pagination,
+  });
+}
