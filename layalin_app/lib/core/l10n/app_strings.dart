@@ -1,0 +1,285 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+/// Bilingual Arabic (RTL default) and English (LTR) string lookup for Layalin.
+class AppStrings {
+  final Locale locale;
+
+  const AppStrings(this.locale);
+
+  /// Supported application locales (Arabic default, English secondary).
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('ar'),
+    Locale('en'),
+  ];
+
+  /// Localization delegates that provide [AppStrings] plus RTL/LTR [Directionality].
+  static const LocalizationsDelegate<AppStrings> delegate =
+      _AppStringsDelegate();
+
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+    delegate,
+    _LayalinWidgetsLocalizationsDelegate(),
+    _LayalinMaterialLocalizationsDelegate(),
+    _LayalinCupertinoLocalizationsDelegate(),
+  ];
+
+  /// Returns `true` when the active locale is Arabic.
+  bool get isArabic => locale.languageCode == 'ar';
+
+  /// Returns [TextDirection.rtl] for Arabic and [TextDirection.ltr] otherwise.
+  TextDirection get textDirection =>
+      isArabic ? TextDirection.rtl : TextDirection.ltr;
+
+  /// Resolves the nearest [AppStrings] from [context], defaulting to Arabic.
+  static AppStrings of(BuildContext context) {
+    final localized = Localizations.of<AppStrings>(context, AppStrings);
+    if (localized != null) return localized;
+    final currentLocale =
+        Localizations.maybeLocaleOf(context) ?? const Locale('ar');
+    return AppStrings(currentLocale);
+  }
+
+  /// Translates [key] into the current language and interpolates `{arg}` placeholders.
+  String t(String key, {Map<String, String>? args}) {
+    final entry = _strings[key];
+    var text = entry == null ? key : (isArabic ? entry.ar : entry.en);
+    if (args != null && args.isNotEmpty) {
+      args.forEach((argKey, argValue) {
+        text = text.replaceAll('{$argKey}', argValue);
+      });
+    }
+    return text;
+  }
+
+  static const Map<String, ({String ar, String en})> _strings =
+      <String, ({String ar, String en})>{
+    // Brand & navigation
+    'app_name': (ar: 'ليالين | Layalin', en: 'Layalin'),
+    'home_title': (
+      ar: 'Layalin | حجز الحفلات والإيفينتات',
+      en: 'Layalin | Event & Party Booking',
+    ),
+    'home': (ar: 'الصفحة الرئيسية', en: 'Home'),
+    'events_and_booking': (ar: 'الإيفينتات والحجز', en: 'Events & Booking'),
+    'my_bookings': (ar: 'حجوزاتي والإشعارات', en: 'My Bookings & Alerts'),
+    'notifications': (ar: 'الإشعارات', en: 'Notifications'),
+    'customer_portal': (ar: 'حسابي', en: 'My Account'),
+    'staff_portal': (ar: 'بوابة الموظف', en: 'Staff Portal'),
+    'manager_portal': (ar: 'بوابة المدير', en: 'Manager Portal'),
+
+    // Common actions & states
+    'sign_in': (ar: 'تسجيل الدخول', en: 'Sign In'),
+    'sign_up': (ar: 'إنشاء حساب جديد', en: 'Create Account'),
+    'create_account': (ar: 'إنشاء الحساب', en: 'Create Account'),
+    'logout': (ar: 'تسجيل خروج', en: 'Logout'),
+    'close': (ar: 'إغلاق', en: 'Close'),
+    'cancel': (ar: 'إلغاء', en: 'Cancel'),
+    'confirm': (ar: 'تأكيد', en: 'Confirm'),
+    'save': (ar: 'حفظ', en: 'Save'),
+    'delete': (ar: 'حذف', en: 'Delete'),
+    'edit': (ar: 'تعديل', en: 'Edit'),
+    'refresh': (ar: 'تحديث', en: 'Refresh'),
+    'search': (ar: 'بحث', en: 'Search'),
+    'loading': (ar: 'جاري التحميل...', en: 'Loading...'),
+    'retry': (ar: 'إعادة المحاولة', en: 'Retry'),
+    'apply': (ar: 'تطبيق', en: 'Apply'),
+    'verify': (ar: 'تحقق', en: 'Verify'),
+    'back': (ar: 'رجوع', en: 'Back'),
+    'offline_title': (ar: 'أنت غير متصل بالإنترنت', en: 'You are offline'),
+    'offline_subtitle': (
+      ar: 'تصفح التطبيق يحتاج اتصال بالإنترنت. اتصل بالشبكة ثم حاول مرة أخرى.',
+      en: 'This app requires an internet connection. Please reconnect and try again.',
+    ),
+
+    // Theme & language controls
+    'theme_toggle': (ar: 'تبديل الوضع', en: 'Toggle Theme'),
+    'theme_dark': (ar: 'داكن', en: 'Dark'),
+    'theme_light': (ar: 'فاتح', en: 'Light'),
+    'lang_toggle_label': (ar: 'EN', en: 'AR'),
+    'switch_to_en': (ar: 'Switch to English', en: 'Switch to English'),
+    'switch_to_ar': (ar: 'التبديل إلى العربية', en: 'التبديل إلى العربية'),
+
+    // Auth & field labels
+    'identifier_label': (
+      ar: 'اسم المستخدم أو البريد الإلكتروني أو رقم الموبايل',
+      en: 'Username, email, or mobile number',
+    ),
+    'password': (ar: 'كلمة السر', en: 'Password'),
+    'confirm_password': (ar: 'تأكيد كلمة السر', en: 'Confirm Password'),
+    'forgot_password': (ar: 'نسيت كلمة السر؟', en: 'Forgot password?'),
+    'reset_password': (ar: 'إعادة تعيين كلمة السر', en: 'Reset Password'),
+    'full_name': (ar: 'الاسم الكامل', en: 'Full Name'),
+    'full_name_hint': (
+      ar: 'مثال: أحمد محمد علي حسن',
+      en: 'e.g. Ahmed Mohamed Ali Hassan',
+    ),
+    'phone': (ar: 'رقم الموبايل', en: 'Mobile Number'),
+    'email': (ar: 'البريد الإلكتروني', en: 'Email Address'),
+    'gender': (ar: 'النوع', en: 'Gender'),
+    'male': (ar: 'ذكر', en: 'Male'),
+    'female': (ar: 'أنثى', en: 'Female'),
+
+    // Validation messages matching services/validation.js & i18n.js
+    'invalid_phone': (
+      ar: 'رقم الموبايل لازم يكون رقم موبايل مصري صحيح (11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015).',
+      en: 'Enter a valid Egyptian mobile number (11 digits starting with 010, 011, 012 or 015).',
+    ),
+    'invalid_email': (
+      ar: 'يرجى إدخال بريد إلكتروني صالح مثل name@example.com.',
+      en: 'Enter a valid email address, e.g. name@example.com.',
+    ),
+    'invalid_full_name': (
+      ar: 'الاسم لازم يكون رباعي (أربع أسماء بالظبط، مش أكتر ومش أقل).',
+      en: 'Enter your full name in four parts (exactly four names).',
+    ),
+    'invalid_password': (
+      ar: 'كلمة السر يجب أن تكون 8 أحرف على الأقل.',
+      en: 'Password must be at least 8 characters.',
+    ),
+    'passwords_mismatch': (
+      ar: 'كلمتا المرور غير متطابقتين.',
+      en: 'The two passwords do not match.',
+    ),
+
+    // Events, bookings & tickets
+    'book_now': (ar: 'اطلب حجز الآن', en: 'Book Now'),
+    'custom_request': (ar: 'حجز خاص', en: 'Custom Request'),
+    'party_offers': (ar: 'عروض الحفلات', en: 'Party Offers'),
+    'ticket_booking': (ar: 'حجز التذاكر', en: 'Ticket Booking'),
+    'tickets_count': (ar: 'عدد التذاكر', en: 'Tickets Count'),
+    'tickets_left': (
+      ar: 'فاضل {count} تذكرة للحفلة دي.',
+      en: '{count} tickets left for this party.',
+    ),
+    'total': (ar: 'الإجمالي', en: 'Total'),
+    'estimated_price': (ar: 'السعر المقدر', en: 'Estimated Price'),
+    'currency_egp': (ar: '{amount} ج.م', en: '{amount} EGP'),
+    'pay_full': (ar: 'سداد المبلغ بالكامل', en: 'Pay Full Amount'),
+    'pay_deposit': (
+      ar: 'دفع عربون 30% والباقي قبل الحفلة',
+      en: 'Pay 30% Deposit & Remainder Later',
+    ),
+    'instapay': (ar: 'انستا باي', en: 'InstaPay'),
+    'promo_code': (ar: 'كود الخصم', en: 'Promo Code'),
+    'referral_code': (ar: 'كود دعوة صديق', en: 'Referral Code'),
+    'loyalty_points': (ar: 'نقاط الولاء', en: 'Loyalty Points'),
+    'reviews': (ar: 'تقييمات وآراء العملاء', en: 'Customer Reviews'),
+    'waitlist': (ar: 'قائمة الانتظار', en: 'Waitlist'),
+
+    // Booking statuses
+    'status_pending_manager': (
+      ar: 'بانتظار موافقة المدير',
+      en: 'Pending Manager Approval',
+    ),
+    'status_approved': (ar: 'موافق عليه', en: 'Approved'),
+    'status_completed': (ar: 'تم تنفيذها', en: 'Completed'),
+    'status_rejected': (ar: 'مرفوض', en: 'Rejected'),
+    'status_cancelled': (ar: 'ملغي', en: 'Cancelled'),
+
+    // Staff / Manager portals & server settings
+    'qr_scanner': (ar: 'فحص QR', en: 'QR Check-in'),
+    'verify_code': (ar: 'فحص الكود', en: 'Verify Code'),
+    'royal_gate': (
+      ar: 'طلبات مخصصة وباقات رويال جيت',
+      en: 'Royal Gate Custom Requests & Packages',
+    ),
+    'crm_calendar': (
+      ar: 'نظام الـ CRM وتقويم العمليات',
+      en: 'CRM & Operations Calendar',
+    ),
+    'venues_halls': (ar: 'الأماكن والقاعات', en: 'Venues & Halls'),
+    'price_settings': (ar: 'إعدادات الأسعار', en: 'Price Settings'),
+    'staff_reports': (
+      ar: 'تقارير الموظفين والأرباح',
+      en: 'Staff Reports & Profit',
+    ),
+    'server_settings': (ar: 'إعدادات السيرفر', en: 'Server Settings'),
+    'server_url': (ar: 'رابط السيرفر', en: 'Server URL'),
+  };
+}
+
+class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {
+  const _AppStringsDelegate();
+
+  @override
+  bool isSupported(Locale locale) =>
+      locale.languageCode == 'ar' || locale.languageCode == 'en';
+
+  @override
+  Future<AppStrings> load(Locale locale) =>
+      SynchronousFuture<AppStrings>(AppStrings(locale));
+
+  @override
+  bool shouldReload(covariant LocalizationsDelegate<AppStrings> old) => false;
+}
+
+class _LayalinWidgetsLocalizations extends DefaultWidgetsLocalizations {
+  final TextDirection _textDirection;
+
+  const _LayalinWidgetsLocalizations(this._textDirection);
+
+  @override
+  TextDirection get textDirection => _textDirection;
+}
+
+class _LayalinWidgetsLocalizationsDelegate
+    extends LocalizationsDelegate<WidgetsLocalizations> {
+  const _LayalinWidgetsLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) =>
+      locale.languageCode == 'ar' || locale.languageCode == 'en';
+
+  @override
+  Future<WidgetsLocalizations> load(Locale locale) =>
+      SynchronousFuture<WidgetsLocalizations>(
+        _LayalinWidgetsLocalizations(
+          locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+        ),
+      );
+
+  @override
+  bool shouldReload(covariant LocalizationsDelegate<WidgetsLocalizations> old) =>
+      false;
+}
+
+class _LayalinMaterialLocalizationsDelegate
+    extends LocalizationsDelegate<MaterialLocalizations> {
+  const _LayalinMaterialLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) =>
+      locale.languageCode == 'ar' || locale.languageCode == 'en';
+
+  @override
+  Future<MaterialLocalizations> load(Locale locale) =>
+      DefaultMaterialLocalizations.load(locale);
+
+  @override
+  bool shouldReload(
+    covariant LocalizationsDelegate<MaterialLocalizations> old,
+  ) =>
+      false;
+}
+
+class _LayalinCupertinoLocalizationsDelegate
+    extends LocalizationsDelegate<CupertinoLocalizations> {
+  const _LayalinCupertinoLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) =>
+      locale.languageCode == 'ar' || locale.languageCode == 'en';
+
+  @override
+  Future<CupertinoLocalizations> load(Locale locale) =>
+      DefaultCupertinoLocalizations.load(locale);
+
+  @override
+  bool shouldReload(
+    covariant LocalizationsDelegate<CupertinoLocalizations> old,
+  ) =>
+      false;
+}
