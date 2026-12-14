@@ -17,11 +17,7 @@ class PartyBookingTab extends ConsumerStatefulWidget {
   final CustomerEvent? initialEvent;
   final VoidCallback? onBooked;
 
-  const PartyBookingTab({
-    super.key,
-    this.initialEvent,
-    this.onBooked,
-  });
+  const PartyBookingTab({super.key, this.initialEvent, this.onBooked});
 
   @override
   ConsumerState<PartyBookingTab> createState() => _PartyBookingTabState();
@@ -133,7 +129,8 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
 
       if (!mounted) return;
       final eventsPage =
-          results[0] as ({List<CustomerEvent> events, CursorPagination pagination});
+          results[0]
+              as ({List<CustomerEvent> events, CursorPagination pagination});
       final venues = results[1] as List<VenueOption>;
       final settings = results[2] as PriceSettings;
       final slots = results[3] as List<String>;
@@ -322,10 +319,7 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            strings.t(
-              'booking_submitted',
-              args: {'code': record.bookingCode},
-            ),
+            strings.t('booking_submitted', args: {'code': record.bookingCode}),
           ),
         ),
       );
@@ -361,8 +355,9 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
     }
 
     final total = _estimatedTotal;
-    final finalTotal =
-        _appliedPromo != null ? _appliedPromo!.finalAmount : total;
+    final finalTotal = _appliedPromo != null
+        ? _appliedPromo!.finalAmount
+        : total;
     final dateConflict =
         _availability?.isDateBooked(_dateController.text.trim()) == true;
 
@@ -550,8 +545,9 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
                             label: Text(
                               '${item.name} (+${item.price.toStringAsFixed(0)})',
                             ),
-                            selected:
-                                _selectedEquipmentSlugs.contains(item.slug),
+                            selected: _selectedEquipmentSlugs.contains(
+                              item.slug,
+                            ),
                             onSelected: (checked) {
                               setState(() {
                                 if (checked) {
@@ -598,8 +594,13 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
                     const SizedBox(width: 10),
                     OutlinedButton.icon(
                       key: const ValueKey('booking_check_availability_button'),
-                      onPressed: _checkingAvailability ? null : _checkAvailability,
-                      icon: const Icon(Icons.event_available_outlined, size: 18),
+                      onPressed: _checkingAvailability
+                          ? null
+                          : _checkAvailability,
+                      icon: const Icon(
+                        Icons.event_available_outlined,
+                        size: 18,
+                      ),
                       label: Text(strings.t('check_availability')),
                     ),
                   ],
@@ -618,8 +619,8 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
                       dateConflict
                           ? strings.t('venue_conflict_warning')
                           : _availability!.bookedDates.isEmpty
-                              ? strings.t('venue_available')
-                              : '${strings.t('venue_busy_dates')} ${_availability!.bookedDates.map((d) => d.date).join(', ')}',
+                          ? strings.t('venue_available')
+                          : '${strings.t('venue_busy_dates')} ${_availability!.bookedDates.map((d) => d.date).join(', ')}',
                       style: TextStyle(
                         color: dateConflict
                             ? colors.statusRejected
@@ -640,10 +641,15 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
                     ),
                     items: [
                       for (final slot in _timeSlots)
-                        DropdownMenuItem<String>(value: slot, child: Text(slot)),
+                        DropdownMenuItem<String>(
+                          value: slot,
+                          child: Text(slot),
+                        ),
                     ],
                     onChanged: (value) {
-                      if (value != null) setState(() => _selectedTimeSlot = value);
+                      if (value != null) {
+                        setState(() => _selectedTimeSlot = value);
+                      }
                     },
                   ),
                   const SizedBox(height: 12),
@@ -680,8 +686,10 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
                       children: [
                         Expanded(
                           child: DropdownButtonFormField<String>(
-                            initialValue: _priceSettings.chairs
-                                    .any((c) => c.style == _selectedChairStyle)
+                            initialValue:
+                                _priceSettings.chairs.any(
+                                  (c) => c.style == _selectedChairStyle,
+                                )
                                 ? _selectedChairStyle
                                 : null,
                             decoration: InputDecoration(
@@ -773,7 +781,9 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : Text(strings.t('apply_promo')),
                       ),
@@ -785,8 +795,8 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
                       strings.t(
                         'promo_applied',
                         args: {
-                          'amount':
-                              _appliedPromo!.discountAmount.toStringAsFixed(0),
+                          'amount': _appliedPromo!.discountAmount
+                              .toStringAsFixed(0),
                         },
                       ),
                       style: TextStyle(
@@ -841,9 +851,7 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
                             const SizedBox(width: 8),
                             Text(
                               strings.t('cancellation_policy'),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
+                              style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ],
@@ -854,9 +862,12 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
                             'cancellation_policy_summary',
                             args: {
                               'hours': '${_policy.deadlineHours}',
-                              'refund': _policy.refundPercent.toStringAsFixed(0),
-                              'late':
-                                  _policy.lateRefundPercent.toStringAsFixed(0),
+                              'refund': _policy.refundPercent.toStringAsFixed(
+                                0,
+                              ),
+                              'late': _policy.lateRefundPercent.toStringAsFixed(
+                                0,
+                              ),
                             },
                           ),
                           style: TextStyle(color: colors.inkMuted),
@@ -871,9 +882,7 @@ class _PartyBookingTabState extends ConsumerState<PartyBookingTab> {
                             const Spacer(),
                             Text(
                               '${finalTotal.toStringAsFixed(0)} ${strings.t('egp')}',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
+                              style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(
                                     color: colors.accentBright,
                                     fontWeight: FontWeight.w800,

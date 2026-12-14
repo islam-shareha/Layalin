@@ -70,7 +70,9 @@ class _ReviewsSheetState extends ConsumerState<ReviewsSheet> {
     if (comment.length < 4) return;
     setState(() => _submitting = true);
     try {
-      final msg = await ref.read(customerRepositoryProvider).submitReview(
+      final msg = await ref
+          .read(customerRepositoryProvider)
+          .submitReview(
             rating: _rating,
             comment: comment,
             partyType: _partyTypeController.text,
@@ -78,15 +80,13 @@ class _ReviewsSheetState extends ConsumerState<ReviewsSheet> {
       if (!mounted) return;
       _commentController.clear();
       _partyTypeController.clear();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg.isNotEmpty ? msg : 'OK')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(msg.isNotEmpty ? msg : 'OK')));
       await _loadReviews();
     } on ApiException catch (err) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -121,9 +121,7 @@ class _ReviewsSheetState extends ConsumerState<ReviewsSheet> {
                 children: [
                   Text(
                     strings.t('write_review'),
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
+                    style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -176,9 +174,7 @@ class _ReviewsSheetState extends ConsumerState<ReviewsSheet> {
                 'count': '${_page.count}',
               },
             ),
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
+            style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
@@ -214,7 +210,10 @@ class _ReviewsSheetState extends ConsumerState<ReviewsSheet> {
                         const SizedBox(height: 4),
                         Text(
                           r.partyType,
-                          style: TextStyle(color: colors.inkMuted, fontSize: 12),
+                          style: TextStyle(
+                            color: colors.inkMuted,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ],

@@ -112,7 +112,9 @@ class _ManagerBookingsPanelState extends ConsumerState<ManagerBookingsPanel> {
     if (confirmed != true || !mounted) return;
 
     try {
-      await ref.read(managerRepositoryProvider).decideBooking(
+      await ref
+          .read(managerRepositoryProvider)
+          .decideBooking(
             bookingId: b.id,
             decision: decision,
             note: note,
@@ -122,9 +124,8 @@ class _ManagerBookingsPanelState extends ConsumerState<ManagerBookingsPanel> {
       await _loadAll();
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -146,7 +147,9 @@ class _ManagerBookingsPanelState extends ConsumerState<ManagerBookingsPanel> {
                 .map(
                   (s) => DropdownMenuItem<int>(
                     value: s.id,
-                    child: Text(s.fullName.isNotEmpty ? s.fullName : s.username),
+                    child: Text(
+                      s.fullName.isNotEmpty ? s.fullName : s.username,
+                    ),
                   ),
                 )
                 .toList(),
@@ -170,17 +173,15 @@ class _ManagerBookingsPanelState extends ConsumerState<ManagerBookingsPanel> {
 
     if (ok != true || !mounted) return;
     try {
-      await ref.read(managerRepositoryProvider).assignStaffToBooking(
-            bookingId: b.id,
-            staffUserId: selectedId,
-          );
+      await ref
+          .read(managerRepositoryProvider)
+          .assignStaffToBooking(bookingId: b.id, staffUserId: selectedId);
       if (!mounted) return;
       await _loadAll();
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -252,7 +253,9 @@ class _ManagerBookingsPanelState extends ConsumerState<ManagerBookingsPanel> {
     if (ok != true || amount <= 0 || !mounted) return;
 
     try {
-      await ref.read(managerRepositoryProvider).recordBookingPayment(
+      await ref
+          .read(managerRepositoryProvider)
+          .recordBookingPayment(
             bookingId: b.id,
             amount: amount,
             kind: kind,
@@ -262,9 +265,8 @@ class _ManagerBookingsPanelState extends ConsumerState<ManagerBookingsPanel> {
       await _loadAll();
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -287,25 +289,26 @@ class _ManagerBookingsPanelState extends ConsumerState<ManagerBookingsPanel> {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: const [
-                      'all',
-                      'pending_manager',
-                      'approved',
-                      'rejected',
-                      'completed',
-                    ].map((s) {
-                      return Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 8),
-                        child: ChoiceChip(
-                          label: Text(s),
-                          selected: _statusFilter == s,
-                          onSelected: (_) {
-                            setState(() => _statusFilter = s);
-                            _loadAll();
-                          },
-                        ),
-                      );
-                    }).toList(),
+                    children:
+                        const [
+                          'all',
+                          'pending_manager',
+                          'approved',
+                          'rejected',
+                          'completed',
+                        ].map((s) {
+                          return Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: ChoiceChip(
+                              label: Text(s),
+                              selected: _statusFilter == s,
+                              onSelected: (_) {
+                                setState(() => _statusFilter = s);
+                                _loadAll();
+                              },
+                            ),
+                          );
+                        }).toList(),
                   ),
                 ),
               ),
@@ -333,8 +336,9 @@ class _ManagerBookingsPanelState extends ConsumerState<ManagerBookingsPanel> {
                                 Expanded(
                                   child: Text(
                                     '${b.bookingCode} · ${b.partyTitle}',
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
                                   ),
                                 ),
                                 StatusBadge(status: b.status),

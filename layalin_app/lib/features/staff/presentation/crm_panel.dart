@@ -118,13 +118,17 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
                 TextField(
                   controller: commentCtrl,
                   maxLines: 3,
-                  decoration: InputDecoration(labelText: strings.t('email_body')),
+                  decoration: InputDecoration(
+                    labelText: strings.t('email_body'),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: meetingsCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Meetings Count'),
+                  decoration: const InputDecoration(
+                    labelText: 'Meetings Count',
+                  ),
                 ),
               ],
             ),
@@ -150,7 +154,9 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
 
     if (saved != true || !mounted) return;
     try {
-      await ref.read(staffRepositoryProvider).updateCrmTaskAsStaff(
+      await ref
+          .read(staffRepositoryProvider)
+          .updateCrmTaskAsStaff(
             taskId: task.id,
             status: status,
             lastComment: comment,
@@ -160,9 +166,8 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
       await _loadAll();
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -219,20 +224,20 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
     if (submit != true || summary.isEmpty || !mounted) return;
 
     try {
-      await ref.read(staffRepositoryProvider).logCrmInteraction(
+      await ref
+          .read(staffRepositoryProvider)
+          .logCrmInteraction(
             customerId: customer.id,
             summary: summary,
             kind: kind,
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(strings.t('save'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('save'))));
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -243,9 +248,8 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
       await _loadAll();
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -341,9 +345,11 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
                         child: ListTile(
                           title: Text(c.fullName),
                           subtitle: Text(
-                            [c.phone, c.email, c.area]
-                                .where((e) => e.isNotEmpty)
-                                .join(' · '),
+                            [
+                              c.phone,
+                              c.email,
+                              c.area,
+                            ].where((e) => e.isNotEmpty).join(' · '),
                           ),
                           trailing: TextButton.icon(
                             onPressed: () => _openLogInteractionDialog(c),
@@ -374,9 +380,11 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
             child: ListTile(
               title: Text(r.title),
               subtitle: Text(
-                [r.customerName, r.dueAt, r.body]
-                    .where((e) => e.isNotEmpty)
-                    .join(' · '),
+                [
+                  r.customerName,
+                  r.dueAt,
+                  r.body,
+                ].where((e) => e.isNotEmpty).join(' · '),
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -439,8 +447,9 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
                                 Expanded(
                                   child: Text(
                                     '${task.customerCode.isNotEmpty ? '[${task.customerCode}] ' : ''}${task.customerName}',
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
                                   ),
                                 ),
                                 StatusBadge(status: task.status),

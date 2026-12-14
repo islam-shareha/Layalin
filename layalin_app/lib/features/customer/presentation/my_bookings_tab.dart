@@ -46,15 +46,19 @@ class _MyBookingsTabState extends ConsumerState<MyBookingsTab> {
         repo.getNotifications(),
       ]);
       if (!mounted) return;
-      final bookingsPage = results[0] as ({
-        List<CustomerBookingSummary> bookings,
-        CursorPagination pagination
-      });
-      final notifPage = results[1] as ({
-        List<AppNotification> notifications,
-        int unreadCount,
-        CursorPagination pagination
-      });
+      final bookingsPage =
+          results[0]
+              as ({
+                List<CustomerBookingSummary> bookings,
+                CursorPagination pagination,
+              });
+      final notifPage =
+          results[1]
+              as ({
+                List<AppNotification> notifications,
+                int unreadCount,
+                CursorPagination pagination,
+              });
       setState(() {
         _bookings = bookingsPage.bookings;
         _notifications = notifPage.notifications;
@@ -102,9 +106,8 @@ class _MyBookingsTabState extends ConsumerState<MyBookingsTab> {
       if (mounted) await _loadAll();
     } on ApiException catch (err) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       }
     }
   }
@@ -129,10 +132,7 @@ class _MyBookingsTabState extends ConsumerState<MyBookingsTab> {
       return const AsyncStateView<void>.loading();
     }
     if (_error != null) {
-      return AsyncStateView<void>.error(
-        message: _error!,
-        onRetry: _loadAll,
-      );
+      return AsyncStateView<void>.error(message: _error!, onRetry: _loadAll);
     }
 
     return RefreshIndicator(
@@ -148,9 +148,7 @@ class _MyBookingsTabState extends ConsumerState<MyBookingsTab> {
                 Expanded(
                   child: Text(
                     '${strings.t('notifications')}${_unreadCount > 0 ? ' ($_unreadCount)' : ''}',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
+                    style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -164,7 +162,9 @@ class _MyBookingsTabState extends ConsumerState<MyBookingsTab> {
             const SizedBox(height: 8),
             for (final n in _notifications)
               Card(
-                color: n.isRead ? null : colors.accentSoft.withValues(alpha: 0.35),
+                color: n.isRead
+                    ? null
+                    : colors.accentSoft.withValues(alpha: 0.35),
                 child: ListTile(
                   onTap: () => _markRead(n),
                   title: Text(
@@ -180,9 +180,7 @@ class _MyBookingsTabState extends ConsumerState<MyBookingsTab> {
           ],
           Text(
             strings.t('my_bookings_tab'),
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
+            style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
@@ -203,9 +201,7 @@ class _MyBookingsTabState extends ConsumerState<MyBookingsTab> {
                         Expanded(
                           child: Text(
                             booking.partyTitle,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
+                            style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
@@ -263,10 +259,7 @@ class _MyBookingsTabState extends ConsumerState<MyBookingsTab> {
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: QrImageView(
-                                data: pass.qrToken,
-                                size: 78,
-                              ),
+                              child: QrImageView(data: pass.qrToken, size: 78),
                             ),
                           const SizedBox(width: 12),
                           Expanded(

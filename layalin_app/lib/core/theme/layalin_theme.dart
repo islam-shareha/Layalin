@@ -160,26 +160,30 @@ class LayalinColors extends ThemeExtension<LayalinColors> {
     return LayalinColors(
       canvas: Color.lerp(canvas, other.canvas, t) ?? canvas,
       surface: Color.lerp(surface, other.surface, t) ?? surface,
-      surfaceSolid: Color.lerp(surfaceSolid, other.surfaceSolid, t) ?? surfaceSolid,
+      surfaceSolid:
+          Color.lerp(surfaceSolid, other.surfaceSolid, t) ?? surfaceSolid,
       subtle: Color.lerp(subtle, other.subtle, t) ?? subtle,
       inkPrimary: Color.lerp(inkPrimary, other.inkPrimary, t) ?? inkPrimary,
       inkMuted: Color.lerp(inkMuted, other.inkMuted, t) ?? inkMuted,
       borderHairline:
           Color.lerp(borderHairline, other.borderHairline, t) ?? borderHairline,
-      borderStrong: Color.lerp(borderStrong, other.borderStrong, t) ?? borderStrong,
+      borderStrong:
+          Color.lerp(borderStrong, other.borderStrong, t) ?? borderStrong,
       accentPrimary:
           Color.lerp(accentPrimary, other.accentPrimary, t) ?? accentPrimary,
       accentPrimaryHover:
           Color.lerp(accentPrimaryHover, other.accentPrimaryHover, t) ??
-              accentPrimaryHover,
-      accentBright: Color.lerp(accentBright, other.accentBright, t) ?? accentBright,
+          accentPrimaryHover,
+      accentBright:
+          Color.lerp(accentBright, other.accentBright, t) ?? accentBright,
       accentSoft: Color.lerp(accentSoft, other.accentSoft, t) ?? accentSoft,
       statusApproved:
           Color.lerp(statusApproved, other.statusApproved, t) ?? statusApproved,
       statusApprovedBg:
           Color.lerp(statusApprovedBg, other.statusApprovedBg, t) ??
-              statusApprovedBg,
-      statusReview: Color.lerp(statusReview, other.statusReview, t) ?? statusReview,
+          statusApprovedBg,
+      statusReview:
+          Color.lerp(statusReview, other.statusReview, t) ?? statusReview,
       statusReviewBg:
           Color.lerp(statusReviewBg, other.statusReviewBg, t) ?? statusReviewBg,
       statusStaff: Color.lerp(statusStaff, other.statusStaff, t) ?? statusStaff,
@@ -189,7 +193,7 @@ class LayalinColors extends ThemeExtension<LayalinColors> {
           Color.lerp(statusRejected, other.statusRejected, t) ?? statusRejected,
       statusRejectedBg:
           Color.lerp(statusRejectedBg, other.statusRejectedBg, t) ??
-              statusRejectedBg,
+          statusRejectedBg,
     );
   }
 }
@@ -228,22 +232,25 @@ ThemeData buildLayalinTheme(
     isDark ? typography.white : typography.black,
   );
 
-  final useStaticFont = fontFamilyResolver == null &&
+  final useStaticFont =
+      fontFamilyResolver == null &&
       (fontFamily != null ||
           _isRunningInTest ||
           !GoogleFonts.config.allowRuntimeFetching);
 
-  final staticFontFamily =
-      (fontFamily != null && fontFamily.trim().isNotEmpty) ? fontFamily : 'Cairo';
+  final staticFontFamily = (fontFamily != null && fontFamily.trim().isNotEmpty)
+      ? fontFamily
+      : 'Cairo';
 
-  final CairoFontFamilyResolver resolveFamily = fontFamilyResolver ??
+  final CairoFontFamilyResolver resolveFamily =
+      fontFamilyResolver ??
       (useStaticFont
           ? ({FontWeight? fontWeight, FontStyle? fontStyle}) => staticFontFamily
           : ({FontWeight? fontWeight, FontStyle? fontStyle}) =>
-              GoogleFonts.cairo(
-                fontWeight: fontWeight,
-                fontStyle: fontStyle,
-              ).fontFamily);
+                GoogleFonts.cairo(
+                  fontWeight: fontWeight,
+                  fontStyle: fontStyle,
+                ).fontFamily);
 
   TextStyle? resolveStyle(
     TextStyle? style, {
@@ -253,10 +260,8 @@ ThemeData buildLayalinTheme(
     if (style == null && color == null && fontWeight == null) return null;
     final base = style ?? const TextStyle();
     final effectiveWeight = fontWeight ?? base.fontWeight;
-    final resolvedFamily = resolveFamily(
-          fontWeight: effectiveWeight,
-          fontStyle: base.fontStyle,
-        ) ??
+    final resolvedFamily =
+        resolveFamily(fontWeight: effectiveWeight, fontStyle: base.fontStyle) ??
         'Cairo';
     return base.copyWith(
       fontFamily: resolvedFamily,
@@ -267,25 +272,60 @@ ThemeData buildLayalinTheme(
   }
 
   final textTheme = TextTheme(
-    displayLarge: resolveStyle(baseTextTheme.displayLarge, color: colors.inkPrimary),
-    displayMedium:
-        resolveStyle(baseTextTheme.displayMedium, color: colors.inkPrimary),
-    displaySmall: resolveStyle(baseTextTheme.displaySmall, color: colors.inkPrimary),
-    headlineLarge:
-        resolveStyle(baseTextTheme.headlineLarge, color: colors.inkPrimary),
-    headlineMedium:
-        resolveStyle(baseTextTheme.headlineMedium, color: colors.inkPrimary),
-    headlineSmall:
-        resolveStyle(baseTextTheme.headlineSmall, color: colors.inkPrimary),
-    titleLarge: resolveStyle(baseTextTheme.titleLarge, color: colors.inkPrimary),
-    titleMedium: resolveStyle(baseTextTheme.titleMedium, color: colors.inkPrimary),
-    titleSmall: resolveStyle(baseTextTheme.titleSmall, color: colors.inkPrimary),
+    displayLarge: resolveStyle(
+      baseTextTheme.displayLarge,
+      color: colors.inkPrimary,
+    ),
+    displayMedium: resolveStyle(
+      baseTextTheme.displayMedium,
+      color: colors.inkPrimary,
+    ),
+    displaySmall: resolveStyle(
+      baseTextTheme.displaySmall,
+      color: colors.inkPrimary,
+    ),
+    headlineLarge: resolveStyle(
+      baseTextTheme.headlineLarge,
+      color: colors.inkPrimary,
+    ),
+    headlineMedium: resolveStyle(
+      baseTextTheme.headlineMedium,
+      color: colors.inkPrimary,
+    ),
+    headlineSmall: resolveStyle(
+      baseTextTheme.headlineSmall,
+      color: colors.inkPrimary,
+    ),
+    titleLarge: resolveStyle(
+      baseTextTheme.titleLarge,
+      color: colors.inkPrimary,
+    ),
+    titleMedium: resolveStyle(
+      baseTextTheme.titleMedium,
+      color: colors.inkPrimary,
+    ),
+    titleSmall: resolveStyle(
+      baseTextTheme.titleSmall,
+      color: colors.inkPrimary,
+    ),
     bodyLarge: resolveStyle(baseTextTheme.bodyLarge, color: colors.inkPrimary),
-    bodyMedium: resolveStyle(baseTextTheme.bodyMedium, color: colors.inkPrimary),
+    bodyMedium: resolveStyle(
+      baseTextTheme.bodyMedium,
+      color: colors.inkPrimary,
+    ),
     bodySmall: resolveStyle(baseTextTheme.bodySmall, color: colors.inkPrimary),
-    labelLarge: resolveStyle(baseTextTheme.labelLarge, color: colors.inkPrimary),
-    labelMedium: resolveStyle(baseTextTheme.labelMedium, color: colors.inkPrimary),
-    labelSmall: resolveStyle(baseTextTheme.labelSmall, color: colors.inkPrimary),
+    labelLarge: resolveStyle(
+      baseTextTheme.labelLarge,
+      color: colors.inkPrimary,
+    ),
+    labelMedium: resolveStyle(
+      baseTextTheme.labelMedium,
+      color: colors.inkPrimary,
+    ),
+    labelSmall: resolveStyle(
+      baseTextTheme.labelSmall,
+      color: colors.inkPrimary,
+    ),
   );
 
   final defaultFontFamily = resolveFamily() ?? 'Cairo';
@@ -467,9 +507,8 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
   }
 
   /// Toggles between dark mode (default) and light mode.
-  Future<void> toggleTheme() => setThemeMode(
-        state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
-      );
+  Future<void> toggleTheme() =>
+      setThemeMode(state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark);
 }
 
 /// Riverpod provider exposing the persisted [ThemeMode].

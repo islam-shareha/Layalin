@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/config/server_config.dart';
-import '../../core/l10n/app_strings.dart';
-import '../../core/network/providers.dart';
-import '../../core/theme/layalin_theme.dart';
+import '../../../core/config/server_config.dart';
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/network/providers.dart';
+import '../../../core/theme/layalin_theme.dart';
 
 /// Dialog allowing users to configure and persist the Layalin backend base URL.
 class ServerUrlDialog extends ConsumerStatefulWidget {
@@ -47,9 +47,8 @@ class _ServerUrlDialogState extends ConsumerState<ServerUrlDialog> {
       await ref.read(serverConfigProvider).setBaseUrl(_urlController.text);
       if (!mounted) return;
       final strings = AppStrings.of(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.t('server_url_saved'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('server_url_saved'))));
       Navigator.of(context).pop(true);
     } finally {
       if (mounted) setState(() => _saving = false);

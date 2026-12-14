@@ -79,21 +79,21 @@ class _PricesAndVenuesPanelState extends ConsumerState<PricesAndVenuesPanel> {
   Future<void> _savePrices() async {
     final strings = AppStrings.of(context);
     try {
-      await ref.read(managerRepositoryProvider).updatePriceSettings(
+      await ref
+          .read(managerRepositoryProvider)
+          .updatePriceSettings(
             ChairPriceSettings(
               chairBase: double.tryParse(_chairBaseCtrl.text.trim()) ?? 0,
               vipChairPrice: double.tryParse(_vipChairCtrl.text.trim()) ?? 0,
             ),
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(strings.t('save'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('save'))));
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -149,18 +149,15 @@ class _PricesAndVenuesPanelState extends ConsumerState<PricesAndVenuesPanel> {
     if (ok != true || name.isEmpty || !mounted) return;
 
     try {
-      await ref.read(managerRepositoryProvider).createVenue(
-            name: name,
-            capacity: cap,
-            basePrice: price,
-          );
+      await ref
+          .read(managerRepositoryProvider)
+          .createVenue(name: name, capacity: cap, basePrice: price);
       if (!mounted) return;
       await _loadAll();
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -186,7 +183,9 @@ class _PricesAndVenuesPanelState extends ConsumerState<PricesAndVenuesPanel> {
               child: TextField(
                 controller: _chairBaseCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Chair Base Price'),
+                decoration: const InputDecoration(
+                  labelText: 'Chair Base Price',
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -255,11 +254,15 @@ class _PricesAndVenuesPanelState extends ConsumerState<PricesAndVenuesPanel> {
           (item) => Card(
             child: ListTile(
               title: Text(item.nameEn.isNotEmpty ? item.nameEn : item.nameAr),
-              subtitle: Text('${item.category} · ${item.price.toStringAsFixed(0)} EGP'),
+              subtitle: Text(
+                '${item.category} · ${item.price.toStringAsFixed(0)} EGP',
+              ),
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
-                  await ref.read(managerRepositoryProvider).deleteRgItem(item.id);
+                  await ref
+                      .read(managerRepositoryProvider)
+                      .deleteRgItem(item.id);
                   if (mounted) await _loadAll();
                 },
               ),

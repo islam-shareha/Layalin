@@ -82,12 +82,12 @@ class _GalleryPromosReviewsPanelState
             children: [
               TextField(
                 controller: titleCtrl,
-                decoration: InputDecoration(labelText: strings.t('email_subject')),
+                decoration: InputDecoration(
+                  labelText: strings.t('email_subject'),
+                ),
               ),
               const SizedBox(height: 8),
-              ImagePickerField(
-                onChanged: (v) => setLocal(() => imageUrl = v),
-              ),
+              ImagePickerField(onChanged: (v) => setLocal(() => imageUrl = v)),
             ],
           ),
           actions: [
@@ -106,7 +106,9 @@ class _GalleryPromosReviewsPanelState
     final title = titleCtrl.text.trim();
     titleCtrl.dispose();
     if (ok != true || imageUrl == null || !mounted) return;
-    await ref.read(managerRepositoryProvider).addGalleryItem(
+    await ref
+        .read(managerRepositoryProvider)
+        .addGalleryItem(
           captionAr: title.isEmpty ? 'Layalin' : title,
           imageUrl: imageUrl!,
         );
@@ -167,11 +169,9 @@ class _GalleryPromosReviewsPanelState
     codeCtrl.dispose();
     valCtrl.dispose();
     if (ok != true || code.isEmpty || val <= 0 || !mounted) return;
-    await ref.read(managerRepositoryProvider).createPromo(
-          code: code,
-          discountType: type,
-          discountValue: val,
-        );
+    await ref
+        .read(managerRepositoryProvider)
+        .createPromo(code: code, discountType: type, discountValue: val);
     if (mounted) await _loadAll();
   }
 
@@ -200,10 +200,7 @@ class _GalleryPromosReviewsPanelState
                       value: 1,
                       label: Text(strings.t('promo_code')),
                     ),
-                    ButtonSegment(
-                      value: 2,
-                      label: Text(strings.t('reviews')),
-                    ),
+                    ButtonSegment(value: 2, label: Text(strings.t('reviews'))),
                   ],
                   selected: {_tabIndex},
                   onSelectionChanged: (s) =>
@@ -236,7 +233,9 @@ class _GalleryPromosReviewsPanelState
                     return Card(
                       child: ListTile(
                         title: Text(
-                          g.captionAr.isNotEmpty ? g.captionAr : 'Photo #${g.id}',
+                          g.captionAr.isNotEmpty
+                              ? g.captionAr
+                              : 'Photo #${g.id}',
                         ),
                         subtitle: Text('Order: ${g.sortOrder}'),
                         trailing: IconButton(
@@ -253,80 +252,80 @@ class _GalleryPromosReviewsPanelState
                   },
                 )
               : _tabIndex == 1
-                  ? ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _promos.length,
-                      itemBuilder: (_, i) {
-                        final p = _promos[i];
-                        return Card(
-                          child: ListTile(
-                            title: Text(p.code),
-                            subtitle: Text(
-                              '${p.discountType}: ${p.discountValue} · Uses: ${p.usedCount}',
+              ? ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _promos.length,
+                  itemBuilder: (_, i) {
+                    final p = _promos[i];
+                    return Card(
+                      child: ListTile(
+                        title: Text(p.code),
+                        subtitle: Text(
+                          '${p.discountType}: ${p.discountValue} · Uses: ${p.usedCount}',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Switch(
+                              value: p.active,
+                              onChanged: (v) async {
+                                await ref
+                                    .read(managerRepositoryProvider)
+                                    .togglePromo(p.id, v);
+                                if (mounted) await _loadAll();
+                              },
                             ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Switch(
-                                  value: p.active,
-                                  onChanged: (v) async {
-                                    await ref
-                                        .read(managerRepositoryProvider)
-                                        .togglePromo(p.id, v);
-                                    if (mounted) await _loadAll();
-                                  },
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete_outline),
-                                  onPressed: () async {
-                                    await ref
-                                        .read(managerRepositoryProvider)
-                                        .deletePromo(p.id);
-                                    if (mounted) await _loadAll();
-                                  },
-                                ),
-                              ],
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () async {
+                                await ref
+                                    .read(managerRepositoryProvider)
+                                    .deletePromo(p.id);
+                                if (mounted) await _loadAll();
+                              },
                             ),
-                          ),
-                        );
-                      },
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _reviews.length,
-                      itemBuilder: (_, i) {
-                        final r = _reviews[i];
-                        return Card(
-                          child: ListTile(
-                            title: Text('${r.authorName} · ★${r.rating}'),
-                            subtitle: Text(r.comment),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Switch(
-                                  value: r.approved,
-                                  onChanged: (v) async {
-                                    await ref
-                                        .read(managerRepositoryProvider)
-                                        .moderateReview(r.id, v);
-                                    if (mounted) await _loadAll();
-                                  },
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete_outline),
-                                  onPressed: () async {
-                                    await ref
-                                        .read(managerRepositoryProvider)
-                                        .deleteReview(r.id);
-                                    if (mounted) await _loadAll();
-                                  },
-                                ),
-                              ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _reviews.length,
+                  itemBuilder: (_, i) {
+                    final r = _reviews[i];
+                    return Card(
+                      child: ListTile(
+                        title: Text('${r.authorName} · ★${r.rating}'),
+                        subtitle: Text(r.comment),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Switch(
+                              value: r.approved,
+                              onChanged: (v) async {
+                                await ref
+                                    .read(managerRepositoryProvider)
+                                    .moderateReview(r.id, v);
+                                if (mounted) await _loadAll();
+                              },
                             ),
-                          ),
-                        );
-                      },
-                    ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () async {
+                                await ref
+                                    .read(managerRepositoryProvider)
+                                    .deleteReview(r.id);
+                                if (mounted) await _loadAll();
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
         ),
       ],
     );

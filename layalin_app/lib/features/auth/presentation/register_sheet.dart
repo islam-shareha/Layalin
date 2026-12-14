@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../core/auth/auth_provider.dart';
-import '../../core/l10n/app_strings.dart';
-import '../../core/network/api_exception.dart';
-import '../../core/theme/layalin_theme.dart';
-import '../../core/utils/image_data_url.dart';
-import '../../core/utils/validators.dart';
+import '../../../core/auth/auth_provider.dart';
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/theme/layalin_theme.dart';
+import '../../../core/utils/image_data_url.dart';
+import '../../../core/utils/validators.dart';
 
 /// Optional custom picker callback returning raw image bytes and extension.
 typedef AvatarFilePicker = Future<({Uint8List bytes, String ext})?> Function();
@@ -104,9 +104,13 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
         setState(() => _errorMessage = strings.t('avatar_too_large'));
         return;
       }
-      final fileName =
-          result.ext.trim().isNotEmpty ? 'photo.${result.ext.trim()}' : null;
-      final mime = ImageDataUrl.detectImageMime(result.bytes, fileName: fileName);
+      final fileName = result.ext.trim().isNotEmpty
+          ? 'photo.${result.ext.trim()}'
+          : null;
+      final mime = ImageDataUrl.detectImageMime(
+        result.bytes,
+        fileName: fileName,
+      );
       if (mime == null) {
         setState(() => _errorMessage = strings.t('invalid_image_format'));
         return;
@@ -137,7 +141,9 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
       _errorMessage = null;
     });
     try {
-      await ref.read(authProvider.notifier).register(
+      await ref
+          .read(authProvider.notifier)
+          .register(
             fullName: _fullNameController.text,
             phone: _phoneController.text,
             email: _emailController.text,
@@ -189,14 +195,14 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
                   Expanded(
                     child: Text(
                       strings.t('sign_up'),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                   IconButton(
-                    onPressed:
-                        _submitting ? null : () => Navigator.of(context).pop(),
+                    onPressed: _submitting
+                        ? null
+                        : () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close),
                     tooltip: strings.t('close'),
                   ),
@@ -236,8 +242,9 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
                       backgroundImage: _avatarBytes != null
                           ? MemoryImage(_avatarBytes!)
                           : null,
-                      onBackgroundImageError:
-                          _avatarBytes != null ? (_, _) {} : null,
+                      onBackgroundImageError: _avatarBytes != null
+                          ? (_, _) {}
+                          : null,
                       child: _avatarBytes == null
                           ? Icon(
                               Icons.person_outline,
@@ -252,9 +259,7 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
                         children: [
                           Text(
                             strings.t('avatar_optional'),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: colors.inkMuted),
                           ),
                           const SizedBox(height: 6),
@@ -263,7 +268,9 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
                             runSpacing: 4,
                             children: [
                               OutlinedButton.icon(
-                                key: const ValueKey('register_pick_avatar_button'),
+                                key: const ValueKey(
+                                  'register_pick_avatar_button',
+                                ),
                                 onPressed: _submitting ? null : _pickAvatar,
                                 icon: const Icon(
                                   Icons.add_a_photo_outlined,
@@ -333,9 +340,7 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
               const SizedBox(height: 12),
               Text(
                 strings.t('gender_optional'),
-                style: Theme.of(context)
-                    .textTheme
-                    .labelMedium
+                style: Theme.of(context).textTheme.labelMedium
                     ?.copyWith(color: colors.inkMuted),
               ),
               const SizedBox(height: 6),
@@ -348,8 +353,8 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
                       onTap: _submitting
                           ? null
                           : () => setState(
-                                () => _gender = _gender == 'male' ? null : 'male',
-                              ),
+                              () => _gender = _gender == 'male' ? null : 'male',
+                            ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -360,9 +365,10 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
                       onTap: _submitting
                           ? null
                           : () => setState(
-                                () => _gender =
-                                    _gender == 'female' ? null : 'female',
-                              ),
+                              () => _gender = _gender == 'female'
+                                  ? null
+                                  : 'female',
+                            ),
                     ),
                   ),
                 ],

@@ -126,90 +126,95 @@ void main() {
   }
 
   Map<String, dynamic> buildCustomerUserJson() => {
-        'id': 15,
-        'username': 'customer1',
-        'email': 'customer@layalin.com',
-        'full_name': 'Omar Hassan Ali Ibrahim',
-        'phone': '01001234567',
-        'role': 'customer',
-        'gender': 'male',
-      };
+    'id': 15,
+    'username': 'customer1',
+    'email': 'customer@layalin.com',
+    'full_name': 'Omar Hassan Ali Ibrahim',
+    'phone': '01001234567',
+    'role': 'customer',
+    'gender': 'male',
+  };
 
   Map<String, dynamic> baseMockData() => {
-        'events': [
-          {
-            'id': 1,
-            'title': 'Royal Wedding Night',
-            'category': 'زفاف',
-            'venue_name': 'Royal Hall',
-            'capacity': 250,
-            'chairs_count': 200,
-            'photography_price': 2000,
-            'event_date': '2026-12-25',
-            'time_slot': '07:00 PM - 11:00 PM',
-            'price': 15000,
-            'description': 'Full wedding hall package',
-            'image_url': '',
-            'audience': 'mixed',
-          },
-        ],
-        'gallery': [
-          {
-            'id': 10,
-            'imageUrl': '/photos/hall1.jpg',
-            'captionAr': 'قاعة ليالي الرئيسية',
-            'sortOrder': 1,
-          },
-        ],
-        'offers': [
-          {
-            'id': 20,
-            'venueName': 'Alegria Lounge',
-            'eventDate': '2026-12-30',
-            'eventTime': '21:00',
-            'audience': 'mixed',
-            'audienceAr': 'للأولاد والبنات',
-            'audienceEn': 'Boys and girls',
-            'ticketPrice': 350,
-            'ticketLimit': 100,
-            'sold': 25,
-            'remaining': 75,
-            'imageUrl': '',
-            'isActive': true,
-          },
-        ],
-        'venues': [
-          {
-            'id': 3,
-            'name': 'Royal Hall',
-            'capacity': 300,
-            'price_half': 5000,
-            'price_full': 9000,
-            'pkg450_half': 4000,
-            'pkg450_full': 7500,
-            'pkg650_half': 4500,
-            'pkg650_full': 8200,
-            'is_active': true,
-          },
-        ],
-        'settings': {
-          'photography': 2000,
-          'soundSystem': 2500,
-          'chairs': [
-            {'style': 'كراسي شيفاري ذهبي', 'price': 60},
-            {'style': 'كراسي أبيض مبطن', 'price': 50},
-          ],
-        },
-        'equipment': [
-          {'id': 'led-screen', 'slug': 'led-screen', 'name': 'LED Screen', 'price': 1500},
-        ],
-        'slots': ['06:00 PM - 10:00 PM', '08:00 PM - 12:00 AM'],
-        'policy': {
-          'deadlineHours': 48,
-          'refundPercent': 100,
-          'lateRefundPercent': 50,
-        },
-      };
+    'events': [
+      {
+        'id': 1,
+        'title': 'Royal Wedding Night',
+        'category': 'زفاف',
+        'venue_name': 'Royal Hall',
+        'capacity': 250,
+        'chairs_count': 200,
+        'photography_price': 2000,
+        'event_date': '2026-12-25',
+        'time_slot': '07:00 PM - 11:00 PM',
+        'price': 15000,
+        'description': 'Full wedding hall package',
+        'image_url': '',
+        'audience': 'mixed',
+      },
+    ],
+    'gallery': [
+      {
+        'id': 10,
+        'imageUrl': '/photos/hall1.jpg',
+        'captionAr': 'قاعة ليالي الرئيسية',
+        'sortOrder': 1,
+      },
+    ],
+    'offers': [
+      {
+        'id': 20,
+        'venueName': 'Alegria Lounge',
+        'eventDate': '2026-12-30',
+        'eventTime': '21:00',
+        'audience': 'mixed',
+        'audienceAr': 'للأولاد والبنات',
+        'audienceEn': 'Boys and girls',
+        'ticketPrice': 350,
+        'ticketLimit': 100,
+        'sold': 25,
+        'remaining': 75,
+        'imageUrl': '',
+        'isActive': true,
+      },
+    ],
+    'venues': [
+      {
+        'id': 3,
+        'name': 'Royal Hall',
+        'capacity': 300,
+        'price_half': 5000,
+        'price_full': 9000,
+        'pkg450_half': 4000,
+        'pkg450_full': 7500,
+        'pkg650_half': 4500,
+        'pkg650_full': 8200,
+        'is_active': true,
+      },
+    ],
+    'settings': {
+      'photography': 2000,
+      'soundSystem': 2500,
+      'chairs': [
+        {'style': 'كراسي شيفاري ذهبي', 'price': 60},
+        {'style': 'كراسي أبيض مبطن', 'price': 50},
+      ],
+    },
+    'equipment': [
+      {
+        'id': 'led-screen',
+        'slug': 'led-screen',
+        'name': 'LED Screen',
+        'price': 1500,
+      },
+    ],
+    'slots': ['06:00 PM - 10:00 PM', '08:00 PM - 12:00 AM'],
+    'policy': {
+      'deadlineHours': 48,
+      'refundPercent': 100,
+      'lateRefundPercent': 50,
+    },
+  };
 
   test('Booking payload matches POST /api/bookings contract for package and custom venue bookings', () async {
     final postedBodies = <Map<String, dynamic>>[];
@@ -249,7 +254,11 @@ void main() {
           'venue': options.queryParameters['venue'],
           'month': options.queryParameters['month'],
           'bookedDates': [
-            {'date': '2026-12-25', 'venue_name': 'Royal Hall', 'bookings_count': 1},
+            {
+              'date': '2026-12-25',
+              'venue_name': 'Royal Hall',
+              'bookings_count': 1,
+            },
           ],
         });
       }
@@ -287,9 +296,15 @@ void main() {
     expect(postedBodies[0].containsKey('referralCode'), isFalse);
 
     // 2. Custom booking payload & estimate calculation parity
-    final venue = VenueOption.fromJson(mock['venues'][0] as Map<String, dynamic>);
-    final settings = PriceSettings.fromJson(mock['settings'] as Map<String, dynamic>);
-    final equip = [EquipmentItem.fromJson(mock['equipment'][0] as Map<String, dynamic>)];
+    final venue = VenueOption.fromJson(
+      mock['venues'][0] as Map<String, dynamic>,
+    );
+    final settings = PriceSettings.fromJson(
+      mock['settings'] as Map<String, dynamic>,
+    );
+    final equip = [
+      EquipmentItem.fromJson(mock['equipment'][0] as Map<String, dynamic>),
+    ];
 
     final estimate = CustomerPricingCalculator.estimateCustomTotal(
       venue: venue,
@@ -394,7 +409,11 @@ void main() {
           case '/api/cancellation-policy':
             return _jsonResponse(200, {'policy': mock['policy']});
           case '/api/venues/availability':
-            return _jsonResponse(200, {'venue': 'Royal Hall', 'month': '2026-12', 'bookedDates': []});
+            return _jsonResponse(200, {
+              'venue': 'Royal Hall',
+              'month': '2026-12',
+              'bookedDates': [],
+            });
           default:
             return _jsonResponse(404, {'error': 'Not found'});
         }
@@ -410,8 +429,14 @@ void main() {
 
       // Events load, but hidden gallery & party offers sections are not rendered or fetched.
       expect(find.text('Royal Wedding Night'), findsOneWidget);
-      expect(find.byKey(const ValueKey('customer_gallery_section')), findsNothing);
-      expect(find.byKey(const ValueKey('customer_offers_section')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('customer_gallery_section')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('customer_offers_section')),
+        findsNothing,
+      );
       expect(calledPaths, isNot(contains('/api/gallery')));
       expect(calledPaths, isNot(contains('/api/party-offers')));
 
@@ -420,9 +445,15 @@ void main() {
       await tester.pumpAndSettle();
 
       // Custom booking toggle and promo code field are hidden when disabled.
-      expect(find.byKey(const ValueKey('booking_mode_custom_chip')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('booking_mode_custom_chip')),
+        findsNothing,
+      );
       expect(find.byKey(const ValueKey('booking_promo_input')), findsNothing);
-      expect(find.textContaining('48'), findsWidgets); // Cancellation policy hours shown
+      expect(
+        find.textContaining('48'),
+        findsWidgets,
+      ); // Cancellation policy hours shown
 
       // Enable all client flags and verify hidden sections appear on refresh.
       visibilityMap = {for (final k in PortalVisibility.clientKeys) k: true};
@@ -431,14 +462,23 @@ void main() {
         container.read(visibilityProvider.notifier).refresh(),
       );
 
-      expect(find.byKey(const ValueKey('booking_mode_custom_chip')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('booking_mode_custom_chip')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('booking_promo_input')), findsOneWidget);
 
       await tester.tap(find.text('Discover').first);
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('customer_gallery_section')), findsOneWidget);
-      expect(find.byKey(const ValueKey('customer_offers_section')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('customer_gallery_section')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('customer_offers_section')),
+        findsOneWidget,
+      );
       expect(find.text('Alegria Lounge'), findsOneWidget);
     },
   );
@@ -484,7 +524,11 @@ void main() {
               'venue': 'Royal Hall',
               'month': '2026-12',
               'bookedDates': [
-                {'date': '2026-12-25', 'venue_name': 'Royal Hall', 'bookings_count': 1},
+                {
+                  'date': '2026-12-25',
+                  'venue_name': 'Royal Hall',
+                  'bookings_count': 1,
+                },
               ],
             });
           case '/api/promos/validate':

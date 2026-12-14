@@ -350,13 +350,13 @@ class ManagerSalesDashboard {
       bookingsCount: _toInt(s['bookingsCount']),
       staffRows: rawStaff is List
           ? rawStaff
-              .whereType<Map>()
-              .map(
-                (e) => StaffSalesBreakdownRow.fromJson(
-                  Map<String, dynamic>.from(e),
-                ),
-              )
-              .toList(growable: false)
+                .whereType<Map>()
+                .map(
+                  (e) => StaffSalesBreakdownRow.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ),
+                )
+                .toList(growable: false)
           : const [],
     );
   }

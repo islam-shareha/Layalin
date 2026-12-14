@@ -19,10 +19,10 @@ import 'package:layalin_app/core/network/providers.dart';
 import 'package:layalin_app/core/router/app_router.dart';
 import 'package:layalin_app/core/theme/layalin_theme.dart';
 import 'package:layalin_app/core/utils/image_data_url.dart';
-import 'package:layalin_app/features/auth/login_screen.dart';
-import 'package:layalin_app/features/auth/password_reset_dialog.dart';
-import 'package:layalin_app/features/auth/register_sheet.dart';
-import 'package:layalin_app/features/auth/server_url_dialog.dart';
+import 'package:layalin_app/features/auth/presentation/login_screen.dart';
+import 'package:layalin_app/features/auth/presentation/password_reset_dialog.dart';
+import 'package:layalin_app/features/auth/presentation/register_sheet.dart';
+import 'package:layalin_app/features/auth/presentation/server_url_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 typedef _AdapterHandler = Future<ResponseBody> Function(
@@ -154,44 +154,41 @@ void main() {
   }
 
   group('Auth & PortalVisibility models', () {
-    test(
-      'AppUser and PortalVisibility parse backend JSON including bigint string id',
-      () {
-        final user = AppUser.fromJson({
-          'id': '9007199254740993',
-          'username': 'staff1',
-          'email': 'staff@layalin.test',
-          'full_name': 'سارة محمد علي حسن',
-          'phone': '01001234567',
-          'role': 'staff',
-          'gender': 'female',
-          'avatar_url': '/uploads/avatar.png',
-        });
+    test('AppUser and PortalVisibility parse backend JSON including bigint string id', () {
+      final user = AppUser.fromJson({
+        'id': '9007199254740993',
+        'username': 'staff1',
+        'email': 'staff@layalin.test',
+        'full_name': 'سارة محمد علي حسن',
+        'phone': '01001234567',
+        'role': 'staff',
+        'gender': 'female',
+        'avatar_url': '/uploads/avatar.png',
+      });
 
-        expect(user.id, equals(9007199254740993));
-        expect(user.role, equals(UserRole.staff));
-        expect(user.fullName, equals('سارة محمد علي حسن'));
-        expect(user.avatarUrl, equals('/uploads/avatar.png'));
+      expect(user.id, equals(9007199254740993));
+      expect(user.role, equals(UserRole.staff));
+      expect(user.fullName, equals('سارة محمد علي حسن'));
+      expect(user.avatarUrl, equals('/uploads/avatar.png'));
 
-        final vis = PortalVisibility.fromJson({
-          'visibility': {
-            'staff': {'bookings': false, 'qr': true},
-            'client': {'reviews': false},
-          },
-        });
-        expect(vis.staffEnabled('bookings'), isFalse);
-        expect(vis.staffEnabled('qr'), isTrue);
-        expect(vis.clientEnabled('reviews'), isFalse);
-        expect(vis.clientEnabled('booking'), isTrue);
-        expect(vis.firstEnabledStaffPanel(), equals('qr'));
+      final vis = PortalVisibility.fromJson({
+        'visibility': {
+          'staff': {'bookings': false, 'qr': true},
+          'client': {'reviews': false},
+        },
+      });
+      expect(vis.staffEnabled('bookings'), isFalse);
+      expect(vis.staffEnabled('qr'), isTrue);
+      expect(vis.clientEnabled('reviews'), isFalse);
+      expect(vis.clientEnabled('booking'), isTrue);
+      expect(vis.firstEnabledStaffPanel(), equals('qr'));
 
-        final allDisabled = PortalVisibility(
-          staff: {for (final key in PortalVisibility.staffKeys) key: false},
-          client: PortalVisibility.defaultClient,
-        );
-        expect(allDisabled.firstEnabledStaffPanel(), isNull);
-      },
-    );
+      final allDisabled = PortalVisibility(
+        staff: {for (final key in PortalVisibility.staffKeys) key: false},
+        client: PortalVisibility.defaultClient,
+      );
+      expect(allDisabled.firstEnabledStaffPanel(), isNull);
+    });
   });
 
   group('GoRouter role redirects & API hooks', () {
@@ -262,7 +259,9 @@ void main() {
         // Customer login -> /customer
         await _pumpFuture(
           tester,
-          container.read(authProvider.notifier).login(
+          container
+              .read(authProvider.notifier)
+              .login(
                 identifier: 'customer@layalin.test',
                 password: 'password123',
               ),
@@ -293,10 +292,9 @@ void main() {
         // Staff login -> /staff
         await _pumpFuture(
           tester,
-          container.read(authProvider.notifier).login(
-                identifier: 'staff@layalin.test',
-                password: 'password123',
-              ),
+          container
+              .read(authProvider.notifier)
+              .login(identifier: 'staff@layalin.test', password: 'password123'),
         );
         expect(
           router.routerDelegate.currentConfiguration.uri.path,
@@ -316,7 +314,9 @@ void main() {
         // Manager login -> /manager
         await _pumpFuture(
           tester,
-          container.read(authProvider.notifier).login(
+          container
+              .read(authProvider.notifier)
+              .login(
                 identifier: 'manager@layalin.test',
                 password: 'password123',
               ),
@@ -328,96 +328,94 @@ void main() {
       },
     );
 
-    testWidgets(
-      '401 clears auth state; 403 triggers visibility refresh',
-      (tester) async {
-        var staffBookingsEnabled = true;
-        final adapter = _FakeHttpClientAdapter((options, _, _) async {
-          if (options.path == '/api/auth/me') {
-            return _jsonResponse(200, {
-              'user': {
-                'id': '7',
-                'username': 'staff',
-                'email': 'staff@layalin.test',
-                'full_name': 'Staff Member Full Name',
-                'phone': '01001234567',
-                'role': 'staff',
-              },
-            });
-          }
-          if (options.path == '/api/portal-visibility') {
-            return _jsonResponse(200, {
-              'visibility': {
-                'staff': {
-                  ...PortalVisibility.defaultStaff,
-                  'bookings': staffBookingsEnabled,
-                },
-                'client': PortalVisibility.defaultClient,
-              },
-            });
-          }
-          if (options.path == '/api/bookings/staff') {
-            staffBookingsEnabled = false;
-            return _jsonResponse(
-              403,
-              {'error': 'هذا القسم غير متاح حالياً بقرار الإدارة.'},
-            );
-          }
-          if (options.path == '/api/protected') {
-            return _jsonResponse(401, {'error': 'يجب تسجيل الدخول أولاً.'});
-          }
-          return _jsonResponse(404, {'error': 'Not found'});
-        });
-
-        final container = await createContainer(adapter);
-        addTearDown(container.dispose);
-
-        await tester.pumpWidget(buildApp(container));
-        await tester.pumpAndSettle();
-
-        final router = container.read(routerProvider);
-        expect(
-          router.routerDelegate.currentConfiguration.uri.path,
-          equals('/staff'),
-        );
-        expect(
-          container.read(visibilityProvider).value!.staffEnabled('bookings'),
-          isTrue,
-        );
-
-        // 403 portal visibility block refreshes visibilityProvider.
-        final api = container.read(apiClientProvider);
-        ApiException? blockedError;
-        try {
-          await _pumpFuture(tester, api.getJson('/api/bookings/staff'));
-        } on ApiException catch (err) {
-          blockedError = err;
+    testWidgets('401 clears auth state; 403 triggers visibility refresh', (
+      tester,
+    ) async {
+      var staffBookingsEnabled = true;
+      final adapter = _FakeHttpClientAdapter((options, _, _) async {
+        if (options.path == '/api/auth/me') {
+          return _jsonResponse(200, {
+            'user': {
+              'id': '7',
+              'username': 'staff',
+              'email': 'staff@layalin.test',
+              'full_name': 'Staff Member Full Name',
+              'phone': '01001234567',
+              'role': 'staff',
+            },
+          });
         }
-        expect(blockedError, isNotNull);
-        expect(blockedError!.isVisibilityBlocked, isTrue);
-        await tester.pumpAndSettle();
-        expect(
-          container.read(visibilityProvider).value!.staffEnabled('bookings'),
-          isFalse,
-        );
-
-        // 401 clears authProvider and redirects GoRouter to /login.
-        ApiException? unauthError;
-        try {
-          await _pumpFuture(tester, api.getJson('/api/protected'));
-        } on ApiException catch (err) {
-          unauthError = err;
+        if (options.path == '/api/portal-visibility') {
+          return _jsonResponse(200, {
+            'visibility': {
+              'staff': {
+                ...PortalVisibility.defaultStaff,
+                'bookings': staffBookingsEnabled,
+              },
+              'client': PortalVisibility.defaultClient,
+            },
+          });
         }
-        expect(unauthError, isNotNull);
-        expect(unauthError!.isUnauthorized, isTrue);
-        await tester.pumpAndSettle();
-        expect(container.read(authProvider).value, isNull);
-        expect(
-          router.routerDelegate.currentConfiguration.uri.path,
-          equals('/login'),
-        );
-      },
-    );
+        if (options.path == '/api/bookings/staff') {
+          staffBookingsEnabled = false;
+          return _jsonResponse(403, {
+            'error': 'هذا القسم غير متاح حالياً بقرار الإدارة.',
+          });
+        }
+        if (options.path == '/api/protected') {
+          return _jsonResponse(401, {'error': 'يجب تسجيل الدخول أولاً.'});
+        }
+        return _jsonResponse(404, {'error': 'Not found'});
+      });
+
+      final container = await createContainer(adapter);
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(buildApp(container));
+      await tester.pumpAndSettle();
+
+      final router = container.read(routerProvider);
+      expect(
+        router.routerDelegate.currentConfiguration.uri.path,
+        equals('/staff'),
+      );
+      expect(
+        container.read(visibilityProvider).value!.staffEnabled('bookings'),
+        isTrue,
+      );
+
+      // 403 portal visibility block refreshes visibilityProvider.
+      final api = container.read(apiClientProvider);
+      ApiException? blockedError;
+      try {
+        await _pumpFuture(tester, api.getJson('/api/bookings/staff'));
+      } on ApiException catch (err) {
+        blockedError = err;
+      }
+      expect(blockedError, isNotNull);
+      expect(blockedError!.isVisibilityBlocked, isTrue);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(visibilityProvider).value!.staffEnabled('bookings'),
+        isFalse,
+      );
+
+      // 401 clears authProvider and redirects GoRouter to /login.
+      ApiException? unauthError;
+      try {
+        await _pumpFuture(tester, api.getJson('/api/protected'));
+      } on ApiException catch (err) {
+        unauthError = err;
+      }
+      expect(unauthError, isNotNull);
+      expect(unauthError!.isUnauthorized, isTrue);
+      await tester.pumpAndSettle();
+      expect(container.read(authProvider).value, isNull);
+      expect(
+        router.routerDelegate.currentConfiguration.uri.path,
+        equals('/login'),
+      );
+    });
 
     testWidgets(
       'Staff cannot route to disabled staff panel; all-disabled falls back cleanly without redirect loop',
@@ -649,7 +647,12 @@ void main() {
         expect(registerPayload!['phone'], equals('01001234567'));
         expect(registerPayload!['email'], equals('ahmed@example.com'));
         expect(
-          container.read(routerProvider).routerDelegate.currentConfiguration.uri.path,
+          container
+              .read(routerProvider)
+              .routerDelegate
+              .currentConfiguration
+              .uri
+              .path,
           equals('/customer'),
         );
 
@@ -675,7 +678,12 @@ void main() {
 
         expect(lastLoginIdentifier, equals('ali@example.com'));
         expect(
-          container.read(routerProvider).routerDelegate.currentConfiguration.uri.path,
+          container
+              .read(routerProvider)
+              .routerDelegate
+              .currentConfiguration
+              .uri
+              .path,
           equals('/customer'),
         );
       },
@@ -710,12 +718,10 @@ void main() {
               });
             case '/api/me/avatar':
               if (options.method == 'PUT') {
-                uploadedImageData = (options.data as Map)['imageData']?.toString();
+                uploadedImageData = (options.data as Map)['imageData']
+                    ?.toString();
                 return _jsonResponse(200, {
-                  'user': {
-                    'id': 5,
-                    'avatar_url': '/uploads/custom-avatar.png',
-                  },
+                  'user': {'id': 5, 'avatar_url': '/uploads/custom-avatar.png'},
                 });
               }
               if (options.method == 'DELETE') {
@@ -877,17 +883,39 @@ void main() {
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
       );
       final jpeg = Uint8List.fromList([
-        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
+        0xFF,
+        0xD8,
+        0xFF,
+        0xE0,
+        0x00,
+        0x10,
+        0x4A,
+        0x46,
+        0x49,
+        0x46,
+        0x00,
+        0x01,
       ]);
       final gif = Uint8List.fromList([
-        ...ascii.encode('GIF89a'), 0x01, 0x00, 0x01, 0x00, 0x00, 0x00,
+        ...ascii.encode('GIF89a'),
+        0x01,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x00,
       ]);
       final webp = Uint8List.fromList([
         ...ascii.encode('RIFF'),
-        0x24, 0x00, 0x00, 0x00,
+        0x24,
+        0x00,
+        0x00,
+        0x00,
         ...ascii.encode('WEBP'),
       ]);
-      final pdf = Uint8List.fromList(ascii.encode('%PDF-1.4 fake image payload'));
+      final pdf = Uint8List.fromList(
+        ascii.encode('%PDF-1.4 fake image payload'),
+      );
 
       // Sniffs magic bytes even when extension is missing or mismatched.
       expect(ImageDataUrl.detectImageMime(png), equals('image/png'));
@@ -895,7 +923,10 @@ void main() {
         ImageDataUrl.detectImageMime(png, fileName: 'mismatched.jpg'),
         equals('image/png'),
       );
-      expect(ImageDataUrl.detectImageMime(jpeg, fileName: 'noext'), equals('image/jpeg'));
+      expect(
+        ImageDataUrl.detectImageMime(jpeg, fileName: 'noext'),
+        equals('image/jpeg'),
+      );
       expect(ImageDataUrl.detectImageMime(gif), equals('image/gif'));
       expect(ImageDataUrl.detectImageMime(webp), equals('image/webp'));
 
@@ -959,7 +990,9 @@ void main() {
         final smallPng = base64Decode(
           'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
         );
-        final invalidBytes = Uint8List.fromList(ascii.encode('%PDF-1.4 invalid'));
+        final invalidBytes = Uint8List.fromList(
+          ascii.encode('%PDF-1.4 invalid'),
+        );
         var mode = 'invalid';
 
         final adapter = _FakeHttpClientAdapter((options, _, _) async {

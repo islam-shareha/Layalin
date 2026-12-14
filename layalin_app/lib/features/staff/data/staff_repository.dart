@@ -14,7 +14,11 @@ class StaffRepository {
   const StaffRepository(this._api);
 
   Future<({List<StaffBooking> bookings, CursorPagination pagination})>
-      getStaffBookings({String status = 'all', String? cursor, int limit = 12}) async {
+  getStaffBookings({
+    String status = 'all',
+    String? cursor,
+    int limit = 12,
+  }) async {
     final res = await _api.getJson(
       '/api/staff/bookings',
       query: <String, dynamic>{
@@ -26,9 +30,9 @@ class StaffRepository {
     final raw = res['bookings'];
     final bookings = raw is List
         ? raw
-            .whereType<Map>()
-            .map((e) => StaffBooking.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map((e) => StaffBooking.fromJson(Map<String, dynamic>.from(e)))
+              .toList(growable: false)
         : const <StaffBooking>[];
     return (
       bookings: bookings,
@@ -174,9 +178,7 @@ class StaffRepository {
   }
 
   Future<void> deleteEquipment(String slug) async {
-    await _api.deleteJson(
-      '/api/event-equipment/${Uri.encodeComponent(slug)}',
-    );
+    await _api.deleteJson('/api/event-equipment/${Uri.encodeComponent(slug)}');
   }
 
   Future<List<PartyOffer>> getPartyOffers() async {
@@ -211,14 +213,16 @@ class StaffRepository {
   }
 
   Future<({List<AppNotification> notifications, int unreadCount})>
-      getNotifications() async {
+  getNotifications() async {
     final res = await _api.getJson('/api/notifications');
     final raw = res['notifications'];
     final list = raw is List
         ? raw
-            .whereType<Map>()
-            .map((e) => AppNotification.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map(
+                (e) => AppNotification.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .toList(growable: false)
         : const <AppNotification>[];
     final unread = res['unreadCount'] is int
         ? res['unreadCount'] as int
@@ -235,21 +239,21 @@ class StaffRepository {
   }
 
   Future<({List<EmailRecipient> recipients, List<SentEmailLog> history})>
-      getEmailRecipientsAndHistory() async {
+  getEmailRecipientsAndHistory() async {
     final res = await _api.getJson('/api/emails/recipients');
     final rawRecipients = res['recipients'];
     final rawHistory = res['history'];
     final recipients = rawRecipients is List
         ? rawRecipients
-            .whereType<Map>()
-            .map((e) => EmailRecipient.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map((e) => EmailRecipient.fromJson(Map<String, dynamic>.from(e)))
+              .toList(growable: false)
         : const <EmailRecipient>[];
     final history = rawHistory is List
         ? rawHistory
-            .whereType<Map>()
-            .map((e) => SentEmailLog.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map((e) => SentEmailLog.fromJson(Map<String, dynamic>.from(e)))
+              .toList(growable: false)
         : const <SentEmailLog>[];
     return (recipients: recipients, history: history);
   }
@@ -315,9 +319,7 @@ class StaffRepository {
   Future<List<CrmCustomer>> getCrmCustomers({String query = ''}) async {
     final res = await _api.getJson(
       '/api/crm/customers',
-      query: <String, dynamic>{
-        if (query.trim().isNotEmpty) 'q': query.trim(),
-      },
+      query: <String, dynamic>{if (query.trim().isNotEmpty) 'q': query.trim()},
     );
     final raw = res['customers'];
     if (raw is! List) return const [];
@@ -334,30 +336,27 @@ class StaffRepository {
   }) async {
     await _api.postJson(
       '/api/crm/customers/$customerId/interactions',
-      data: <String, dynamic>{
-        'kind': kind,
-        'summary': summary.trim(),
-      },
+      data: <String, dynamic>{'kind': kind, 'summary': summary.trim()},
     );
   }
 
   Future<({List<CrmReminder> due, List<CrmReminder> upcoming})>
-      getCrmReminders() async {
+  getCrmReminders() async {
     final res = await _api.getJson('/api/crm/reminders');
     final rawDue = res['due'];
     final rawUp = res['upcoming'];
     return (
       due: rawDue is List
           ? rawDue
-              .whereType<Map>()
-              .map((e) => CrmReminder.fromJson(Map<String, dynamic>.from(e)))
-              .toList(growable: false)
+                .whereType<Map>()
+                .map((e) => CrmReminder.fromJson(Map<String, dynamic>.from(e)))
+                .toList(growable: false)
           : const <CrmReminder>[],
       upcoming: rawUp is List
           ? rawUp
-              .whereType<Map>()
-              .map((e) => CrmReminder.fromJson(Map<String, dynamic>.from(e)))
-              .toList(growable: false)
+                .whereType<Map>()
+                .map((e) => CrmReminder.fromJson(Map<String, dynamic>.from(e)))
+                .toList(growable: false)
           : const <CrmReminder>[],
     );
   }
@@ -415,11 +414,12 @@ class StaffRepository {
     return UpcomingTicketsCatalog(
       events: raw is List
           ? raw
-              .whereType<Map>()
-              .map(
-                (e) => TicketEventOption.fromJson(Map<String, dynamic>.from(e)),
-              )
-              .toList(growable: false)
+                .whereType<Map>()
+                .map(
+                  (e) =>
+                      TicketEventOption.fromJson(Map<String, dynamic>.from(e)),
+                )
+                .toList(growable: false)
           : const [],
       settings: TicketSettings.fromJson(res),
     );
@@ -428,9 +428,7 @@ class StaffRepository {
   Future<List<CrmCustomer>> getTicketCustomers({String query = ''}) async {
     final res = await _api.getJson(
       '/api/tickets/customers',
-      query: <String, dynamic>{
-        if (query.trim().isNotEmpty) 'q': query.trim(),
-      },
+      query: <String, dynamic>{if (query.trim().isNotEmpty) 'q': query.trim()},
     );
     final raw = res['customers'];
     if (raw is! List) return const [];
@@ -446,7 +444,9 @@ class StaffRepository {
     final method = payload.method.trim().toLowerCase();
     if (method == 'paymob' ||
         (method != 'fawry' && method != 'instapay' && method != 'cash')) {
-      throw FormatException('Unsupported desk ticket method: ${payload.method}');
+      throw FormatException(
+        'Unsupported desk ticket method: ${payload.method}',
+      );
     }
     final res = await _api.postJson(
       '/api/tickets/collect',

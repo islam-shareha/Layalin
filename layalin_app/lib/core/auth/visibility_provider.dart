@@ -55,5 +55,5 @@ class VisibilityController extends AsyncNotifier<PortalVisibility> {
 /// Global Riverpod provider for [PortalVisibility] gating.
 final visibilityProvider =
     AsyncNotifierProvider<VisibilityController, PortalVisibility>(
-  VisibilityController.new,
-);
+      VisibilityController.new,
+    );

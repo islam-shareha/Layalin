@@ -87,10 +87,7 @@ class _QuoteOrdersPanelState extends ConsumerState<QuoteOrdersPanel> {
                 strings.t('rg_quote_orders_title'),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              IconButton(
-                onPressed: _loadAll,
-                icon: const Icon(Icons.refresh),
-              ),
+              IconButton(onPressed: _loadAll, icon: const Icon(Icons.refresh)),
             ],
           ),
           const SizedBox(height: 8),
@@ -107,9 +104,10 @@ class _QuoteOrdersPanelState extends ConsumerState<QuoteOrdersPanel> {
                 child: ListTile(
                   title: Text('RG-${o.id} · ${o.total.toStringAsFixed(0)} EGP'),
                   subtitle: Text(
-                    [o.createdByName, o.createdAt]
-                        .where((e) => e.isNotEmpty)
-                        .join(' · '),
+                    [
+                      o.createdByName,
+                      o.createdAt,
+                    ].where((e) => e.isNotEmpty).join(' · '),
                   ),
                 ),
               ),

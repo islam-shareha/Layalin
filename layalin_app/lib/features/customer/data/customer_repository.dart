@@ -12,7 +12,8 @@ class CustomerRepository {
 
   const CustomerRepository(this._api);
 
-  Future<({List<CustomerEvent> events, CursorPagination pagination})> getEvents({
+  Future<({List<CustomerEvent> events, CursorPagination pagination})>
+  getEvents({
     String query = '',
     String category = 'all',
     String? cursor,
@@ -31,9 +32,9 @@ class CustomerRepository {
     final raw = res['events'];
     final events = raw is List
         ? raw
-            .whereType<Map>()
-            .map((e) => CustomerEvent.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map((e) => CustomerEvent.fromJson(Map<String, dynamic>.from(e)))
+              .toList(growable: false)
         : const <CustomerEvent>[];
     return (
       events: events,
@@ -97,7 +98,10 @@ class CustomerRepository {
     final res = await _api.getJson('/api/time-slots');
     final raw = res['slots'];
     if (raw is! List) return const <String>[];
-    return raw.map((e) => e.toString()).where((s) => s.trim().isNotEmpty).toList();
+    return raw
+        .map((e) => e.toString())
+        .where((s) => s.trim().isNotEmpty)
+        .toList();
   }
 
   Future<List<EquipmentItem>> getEventEquipment() async {
@@ -121,10 +125,7 @@ class CustomerRepository {
   }) async {
     final res = await _api.getJson(
       '/api/promos/validate',
-      query: <String, dynamic>{
-        'code': code.trim(),
-        'amount': amount,
-      },
+      query: <String, dynamic>{'code': code.trim(), 'amount': amount},
     );
     return PromoValidationResult.fromJson(res);
   }
@@ -161,9 +162,11 @@ class CustomerRepository {
     final rawEvents = res['events'];
     final events = rawEvents is List
         ? rawEvents
-            .whereType<Map>()
-            .map((e) => TicketEventOption.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map(
+                (e) => TicketEventOption.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .toList(growable: false)
         : const <TicketEventOption>[];
     return UpcomingTicketsCatalog(
       events: events,
@@ -183,7 +186,8 @@ class CustomerRepository {
     final cleanMethod = payload.method.trim().toLowerCase();
     if (cleanMethod == 'instapay' &&
         requireInstaPayProof &&
-        (payload.transferImage == null || payload.transferImage!.trim().isEmpty)) {
+        (payload.transferImage == null ||
+            payload.transferImage!.trim().isEmpty)) {
       throw const FormatException('InstaPay transfer screenshot is required.');
     }
 
@@ -271,16 +275,13 @@ class CustomerRepository {
   }) async {
     final res = await _api.postJson(
       '/api/loyalty/validate-referral',
-      data: <String, dynamic>{
-        'code': code.trim(),
-        'orderAmount': orderAmount,
-      },
+      data: <String, dynamic>{'code': code.trim(), 'orderAmount': orderAmount},
     );
     return ReferralValidationResult.fromJson(res);
   }
 
   Future<({List<CustomerBookingSummary> bookings, CursorPagination pagination})>
-      getMyBookings({String? cursor, int limit = 10}) async {
+  getMyBookings({String? cursor, int limit = 10}) async {
     final res = await _api.getJson(
       '/api/bookings/mine',
       query: <String, dynamic>{
@@ -291,12 +292,13 @@ class CustomerRepository {
     final raw = res['bookings'];
     final bookings = raw is List
         ? raw
-            .whereType<Map>()
-            .map(
-              (e) =>
-                  CustomerBookingSummary.fromJson(Map<String, dynamic>.from(e)),
-            )
-            .toList(growable: false)
+              .whereType<Map>()
+              .map(
+                (e) => CustomerBookingSummary.fromJson(
+                  Map<String, dynamic>.from(e),
+                ),
+              )
+              .toList(growable: false)
         : const <CustomerBookingSummary>[];
     return (
       bookings: bookings,
@@ -317,11 +319,13 @@ class CustomerRepository {
   }
 
   Future<
-      ({
-        List<AppNotification> notifications,
-        int unreadCount,
-        CursorPagination pagination,
-      })> getNotifications({String? cursor, int limit = 15}) async {
+    ({
+      List<AppNotification> notifications,
+      int unreadCount,
+      CursorPagination pagination,
+    })
+  >
+  getNotifications({String? cursor, int limit = 15}) async {
     final res = await _api.getJson(
       '/api/notifications',
       query: <String, dynamic>{
@@ -332,9 +336,11 @@ class CustomerRepository {
     final raw = res['notifications'];
     final list = raw is List
         ? raw
-            .whereType<Map>()
-            .map((e) => AppNotification.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map(
+                (e) => AppNotification.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .toList(growable: false)
         : const <AppNotification>[];
     final unread = res['unreadCount'] is int
         ? res['unreadCount'] as int
@@ -365,9 +371,9 @@ class CustomerRepository {
     final raw = res['reviews'];
     final reviews = raw is List
         ? raw
-            .whereType<Map>()
-            .map((e) => CustomerReview.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map((e) => CustomerReview.fromJson(Map<String, dynamic>.from(e)))
+              .toList(growable: false)
         : const <CustomerReview>[];
     final avg = res['averageRating'] is num
         ? (res['averageRating'] as num).toDouble()

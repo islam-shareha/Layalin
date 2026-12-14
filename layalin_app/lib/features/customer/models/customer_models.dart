@@ -41,8 +41,10 @@ class CustomerEvent {
       venueName: (json['venue_name'] ?? json['venueName'] ?? '').toString(),
       capacity: _toInt(json['capacity']),
       chairsCount: _toInt(json['chairs_count'] ?? json['chairsCount']),
-      photographyPrice:
-          _toDouble(json['photography_price'] ?? json['photographyPrice'], 2000),
+      photographyPrice: _toDouble(
+        json['photography_price'] ?? json['photographyPrice'],
+        2000,
+      ),
       eventDate: (json['event_date'] ?? json['eventDate'] ?? '').toString(),
       timeSlot: (json['time_slot'] ?? json['timeSlot'] ?? '').toString(),
       price: _toDouble(json['price']),
@@ -59,10 +61,7 @@ class CursorPagination {
   final String? nextCursor;
   final bool hasMore;
 
-  const CursorPagination({
-    this.nextCursor,
-    this.hasMore = false,
-  });
+  const CursorPagination({this.nextCursor, this.hasMore = false});
 
   factory CursorPagination.fromJson(dynamic json) {
     if (json is! Map) return const CursorPagination();
@@ -246,9 +245,9 @@ class VenueAvailability {
     final rawList = json['bookedDates'];
     final dates = rawList is List
         ? rawList
-            .whereType<Map>()
-            .map((e) => BookedDateSlot.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map((e) => BookedDateSlot.fromJson(Map<String, dynamic>.from(e)))
+              .toList(growable: false)
         : const <BookedDateSlot>[];
     return VenueAvailability(
       venue: json['venue']?.toString(),
@@ -291,13 +290,13 @@ class PriceSettings {
   });
 
   factory PriceSettings.defaults() => const PriceSettings(
-        photography: 2000,
-        soundSystem: 2500,
-        chairs: [
-          ChairPriceOption(style: 'كراسي شيفاري ذهبي', price: 60),
-          ChairPriceOption(style: 'كراسي أبيض مبطن', price: 50),
-        ],
-      );
+    photography: 2000,
+    soundSystem: 2500,
+    chairs: [
+      ChairPriceOption(style: 'كراسي شيفاري ذهبي', price: 60),
+      ChairPriceOption(style: 'كراسي أبيض مبطن', price: 50),
+    ],
+  );
 
   factory PriceSettings.fromJson(Map<String, dynamic> json) {
     final root = json['settings'] is Map
@@ -306,9 +305,11 @@ class PriceSettings {
     final rawChairs = root['chairs'];
     final chairs = rawChairs is List
         ? rawChairs
-            .whereType<Map>()
-            .map((e) => ChairPriceOption.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map(
+                (e) => ChairPriceOption.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .toList(growable: false)
         : const <ChairPriceOption>[];
     return PriceSettings(
       photography: _toDouble(root['photography'], 2000),
@@ -365,10 +366,10 @@ class CancellationPolicy {
   });
 
   factory CancellationPolicy.defaults() => const CancellationPolicy(
-        deadlineHours: 48,
-        refundPercent: 100,
-        lateRefundPercent: 50,
-      );
+    deadlineHours: 48,
+    refundPercent: 100,
+    lateRefundPercent: 50,
+  );
 
   factory CancellationPolicy.fromJson(Map<String, dynamic> json) {
     final root = json['policy'] is Map
@@ -448,18 +449,22 @@ class BookingRecord {
   factory BookingRecord.fromJson(Map<String, dynamic> json) {
     return BookingRecord(
       id: _toInt(json['id']),
-      bookingCode: (json['booking_code'] ?? json['bookingCode'] ?? '').toString(),
+      bookingCode: (json['booking_code'] ?? json['bookingCode'] ?? '')
+          .toString(),
       partyTitle: (json['party_title'] ?? json['partyTitle'] ?? '').toString(),
-      requestedDate:
-          (json['requested_date'] ?? json['requestedDate'] ?? '').toString(),
+      requestedDate: (json['requested_date'] ?? json['requestedDate'] ?? '')
+          .toString(),
       guestCount: _toInt(json['guest_count'] ?? json['guestCount']),
       totalPrice: _toDouble(json['total_price'] ?? json['totalPrice']),
       promoCode: (json['promo_code'] ?? json['promoCode'] ?? '').toString(),
-      discountAmount:
-          _toDouble(json['discount_amount'] ?? json['discountAmount']),
-      paymentMode: (json['payment_mode'] ?? json['paymentMode'] ?? 'full').toString(),
-      depositPercent:
-          _toDouble(json['deposit_percent'] ?? json['depositPercent']),
+      discountAmount: _toDouble(
+        json['discount_amount'] ?? json['discountAmount'],
+      ),
+      paymentMode: (json['payment_mode'] ?? json['paymentMode'] ?? 'full')
+          .toString(),
+      depositPercent: _toDouble(
+        json['deposit_percent'] ?? json['depositPercent'],
+      ),
       status: (json['status'] ?? 'pending_manager').toString(),
     );
   }
@@ -522,34 +527,159 @@ const List<CustomPricedOption> kDurationPackages = [
 ];
 
 const List<CustomPricedOption> kCoffeeBreakOptions = [
-  CustomPricedOption(id: 'none', labelAr: 'بدون Coffee Break', labelEn: 'None', price: 0),
-  CustomPricedOption(id: 'water', labelAr: 'Small Mineral Water 600ML', labelEn: 'Mineral Water 600ML', price: 12),
-  CustomPricedOption(id: 'cb1', labelAr: 'Coffee Break 1', labelEn: 'Coffee Break 1', price: 155),
-  CustomPricedOption(id: 'ongoing', labelAr: 'Ongoing Beverages', labelEn: 'Ongoing Beverages', price: 180),
-  CustomPricedOption(id: 'cb3', labelAr: 'Coffee Break 3', labelEn: 'Coffee Break 3', price: 185),
-  CustomPricedOption(id: 'cb2', labelAr: 'Coffee Break 2', labelEn: 'Coffee Break 2', price: 280),
+  CustomPricedOption(
+    id: 'none',
+    labelAr: 'بدون Coffee Break',
+    labelEn: 'None',
+    price: 0,
+  ),
+  CustomPricedOption(
+    id: 'water',
+    labelAr: 'Small Mineral Water 600ML',
+    labelEn: 'Mineral Water 600ML',
+    price: 12,
+  ),
+  CustomPricedOption(
+    id: 'cb1',
+    labelAr: 'Coffee Break 1',
+    labelEn: 'Coffee Break 1',
+    price: 155,
+  ),
+  CustomPricedOption(
+    id: 'ongoing',
+    labelAr: 'Ongoing Beverages',
+    labelEn: 'Ongoing Beverages',
+    price: 180,
+  ),
+  CustomPricedOption(
+    id: 'cb3',
+    labelAr: 'Coffee Break 3',
+    labelEn: 'Coffee Break 3',
+    price: 185,
+  ),
+  CustomPricedOption(
+    id: 'cb2',
+    labelAr: 'Coffee Break 2',
+    labelEn: 'Coffee Break 2',
+    price: 280,
+  ),
 ];
 
 const List<CustomPricedOption> kMealOptions = [
-  CustomPricedOption(id: 'none', labelAr: 'بدون وجبات', labelEn: 'No Meals', price: 0),
-  CustomPricedOption(id: 'quarter-chicken', labelAr: '¼ Grilled Chicken', labelEn: '¼ Grilled Chicken', price: 247),
-  CustomPricedOption(id: 'fillet', labelAr: 'Fillet Meal', labelEn: 'Fillet Meal', price: 300),
-  CustomPricedOption(id: 'kofta', labelAr: 'Kofta Meal', labelEn: 'Kofta Meal', price: 315),
-  CustomPricedOption(id: 'shish', labelAr: 'Shish Tawouk Meal', labelEn: 'Shish Tawouk Meal', price: 325),
-  CustomPricedOption(id: 'veg1', labelAr: 'Vegetarian Meal 1', labelEn: 'Vegetarian Meal 1', price: 330),
-  CustomPricedOption(id: 'quarter-kofta', labelAr: '¼ Chicken & Kofta', labelEn: '¼ Chicken & Kofta', price: 330),
-  CustomPricedOption(id: 'veg2', labelAr: 'Vegetarian Meal 2', labelEn: 'Vegetarian Meal 2', price: 399),
-  CustomPricedOption(id: 'mix2', labelAr: 'Mix Grill 2', labelEn: 'Mix Grill 2', price: 405),
-  CustomPricedOption(id: 'half-kofta', labelAr: '½ Chicken & Kofta', labelEn: '½ Chicken & Kofta', price: 460),
-  CustomPricedOption(id: 'pigeon', labelAr: 'Stuffed Pigeon Meal', labelEn: 'Stuffed Pigeon Meal', price: 485),
-  CustomPricedOption(id: 'mix1', labelAr: 'Mix Grill 1', labelEn: 'Mix Grill 1', price: 520),
-  CustomPricedOption(id: 'mix3', labelAr: 'Mix Grill 3', labelEn: 'Mix Grill 3', price: 640),
-  CustomPricedOption(id: 'mix4', labelAr: 'Mix Grill 4', labelEn: 'Mix Grill 4', price: 800),
-  CustomPricedOption(id: 'mix5', labelAr: 'Mix Grill 5', labelEn: 'Mix Grill 5', price: 835),
-  CustomPricedOption(id: 'mix6', labelAr: 'Mix Grill 6', labelEn: 'Mix Grill 6', price: 860),
-  CustomPricedOption(id: 'mix7', labelAr: 'Mix Grill 7', labelEn: 'Mix Grill 7', price: 899),
-  CustomPricedOption(id: 'seafood', labelAr: 'Mix Seafood', labelEn: 'Mix Seafood', price: 915),
-  CustomPricedOption(id: 'royal-guest', labelAr: 'Royal Guest Meal', labelEn: 'Royal Guest Meal', price: 1800),
+  CustomPricedOption(
+    id: 'none',
+    labelAr: 'بدون وجبات',
+    labelEn: 'No Meals',
+    price: 0,
+  ),
+  CustomPricedOption(
+    id: 'quarter-chicken',
+    labelAr: '¼ Grilled Chicken',
+    labelEn: '¼ Grilled Chicken',
+    price: 247,
+  ),
+  CustomPricedOption(
+    id: 'fillet',
+    labelAr: 'Fillet Meal',
+    labelEn: 'Fillet Meal',
+    price: 300,
+  ),
+  CustomPricedOption(
+    id: 'kofta',
+    labelAr: 'Kofta Meal',
+    labelEn: 'Kofta Meal',
+    price: 315,
+  ),
+  CustomPricedOption(
+    id: 'shish',
+    labelAr: 'Shish Tawouk Meal',
+    labelEn: 'Shish Tawouk Meal',
+    price: 325,
+  ),
+  CustomPricedOption(
+    id: 'veg1',
+    labelAr: 'Vegetarian Meal 1',
+    labelEn: 'Vegetarian Meal 1',
+    price: 330,
+  ),
+  CustomPricedOption(
+    id: 'quarter-kofta',
+    labelAr: '¼ Chicken & Kofta',
+    labelEn: '¼ Chicken & Kofta',
+    price: 330,
+  ),
+  CustomPricedOption(
+    id: 'veg2',
+    labelAr: 'Vegetarian Meal 2',
+    labelEn: 'Vegetarian Meal 2',
+    price: 399,
+  ),
+  CustomPricedOption(
+    id: 'mix2',
+    labelAr: 'Mix Grill 2',
+    labelEn: 'Mix Grill 2',
+    price: 405,
+  ),
+  CustomPricedOption(
+    id: 'half-kofta',
+    labelAr: '½ Chicken & Kofta',
+    labelEn: '½ Chicken & Kofta',
+    price: 460,
+  ),
+  CustomPricedOption(
+    id: 'pigeon',
+    labelAr: 'Stuffed Pigeon Meal',
+    labelEn: 'Stuffed Pigeon Meal',
+    price: 485,
+  ),
+  CustomPricedOption(
+    id: 'mix1',
+    labelAr: 'Mix Grill 1',
+    labelEn: 'Mix Grill 1',
+    price: 520,
+  ),
+  CustomPricedOption(
+    id: 'mix3',
+    labelAr: 'Mix Grill 3',
+    labelEn: 'Mix Grill 3',
+    price: 640,
+  ),
+  CustomPricedOption(
+    id: 'mix4',
+    labelAr: 'Mix Grill 4',
+    labelEn: 'Mix Grill 4',
+    price: 800,
+  ),
+  CustomPricedOption(
+    id: 'mix5',
+    labelAr: 'Mix Grill 5',
+    labelEn: 'Mix Grill 5',
+    price: 835,
+  ),
+  CustomPricedOption(
+    id: 'mix6',
+    labelAr: 'Mix Grill 6',
+    labelEn: 'Mix Grill 6',
+    price: 860,
+  ),
+  CustomPricedOption(
+    id: 'mix7',
+    labelAr: 'Mix Grill 7',
+    labelEn: 'Mix Grill 7',
+    price: 899,
+  ),
+  CustomPricedOption(
+    id: 'seafood',
+    labelAr: 'Mix Seafood',
+    labelEn: 'Mix Seafood',
+    price: 915,
+  ),
+  CustomPricedOption(
+    id: 'royal-guest',
+    labelAr: 'Royal Guest Meal',
+    labelEn: 'Royal Guest Meal',
+    price: 1800,
+  ),
 ];
 
 /// Pricing calculator matching `computeCustomBookingTotals` in `routes/api.js`.
@@ -563,8 +693,8 @@ abstract final class CustomerPricingCalculator {
     final isRgPackage = event.category == 'باقات رويال جيت';
     final photoPrice = (!isRgPackage && wantsPhotography)
         ? (event.photographyPrice > 0
-            ? event.photographyPrice
-            : priceSettings.photography)
+              ? event.photographyPrice
+              : priceSettings.photography)
         : 0.0;
     return event.price + photoPrice;
   }
@@ -589,8 +719,8 @@ abstract final class CustomerPricingCalculator {
     final pkgRate = durationPackage.endsWith('_450')
         ? 450.0
         : durationPackage.endsWith('_650')
-            ? 650.0
-            : 0.0;
+        ? 650.0
+        : 0.0;
     final cbPrice = kCoffeeBreakOptions
         .firstWhere(
           (o) => o.id == coffeeBreakId,
@@ -598,15 +728,15 @@ abstract final class CustomerPricingCalculator {
         )
         .price;
     final mealPrice = kMealOptions
-        .firstWhere(
-          (o) => o.id == mealId,
-          orElse: () => kMealOptions.first,
-        )
+        .firstWhere((o) => o.id == mealId, orElse: () => kMealOptions.first)
         .price;
-    final equipTotal =
-        selectedEquipment.fold<double>(0, (sum, item) => sum + item.price);
-    final chairsTotal =
-        wantsChairs && chairsCount > 0 ? chairsCount * priceSettings.chairPrice(chairStyle) : 0.0;
+    final equipTotal = selectedEquipment.fold<double>(
+      0,
+      (sum, item) => sum + item.price,
+    );
+    final chairsTotal = wantsChairs && chairsCount > 0
+        ? chairsCount * priceSettings.chairPrice(chairStyle)
+        : 0.0;
     final soundTotal = wantsSoundSystem && soundSystemCount > 0
         ? soundSystemCount * priceSettings.soundSystem
         : 0.0;
@@ -657,17 +787,17 @@ class BookingRequestPayload {
     this.promoCode = '',
     this.paymentMode = 'full',
     this.customerNotes = '',
-  })  : bookingType = 'package',
-        customVenue = null,
-        customDurationPackage = 'half_none',
-        customCoffeeBreakId = 'none',
-        customMealId = 'none',
-        customEquipmentIds = const [],
-        wantsChairs = false,
-        chairStyle = '',
-        chairsCount = 0,
-        wantsSoundSystem = false,
-        soundSystemCount = 0;
+  }) : bookingType = 'package',
+       customVenue = null,
+       customDurationPackage = 'half_none',
+       customCoffeeBreakId = 'none',
+       customMealId = 'none',
+       customEquipmentIds = const [],
+       wantsChairs = false,
+       chairStyle = '',
+       chairsCount = 0,
+       wantsSoundSystem = false,
+       soundSystemCount = 0;
 
   const BookingRequestPayload.custom({
     required String this.customVenue,
@@ -688,8 +818,8 @@ class BookingRequestPayload {
     this.promoCode = '',
     this.paymentMode = 'full',
     this.customerNotes = '',
-  })  : bookingType = 'custom',
-        eventId = null;
+  }) : bookingType = 'custom',
+       eventId = null;
 
   Map<String, dynamic> toBookingJson() {
     final cleanPromo = promoCode.trim();
@@ -838,10 +968,7 @@ class UpcomingTicketsCatalog {
   final List<TicketEventOption> events;
   final TicketSettings settings;
 
-  const UpcomingTicketsCatalog({
-    required this.events,
-    required this.settings,
-  });
+  const UpcomingTicketsCatalog({required this.events, required this.settings});
 }
 
 /// Payment metadata returned by `POST /api/tickets`.
@@ -867,8 +994,9 @@ class TicketPaymentInfo {
       mode: (json['mode'] ?? 'manual').toString(),
       status: (json['status'] ?? 'pending').toString(),
       providerRef: (json['providerRef'] ?? '').toString(),
-      redirectUrl:
-          (rawRedirect != null && rawRedirect.isNotEmpty) ? rawRedirect : null,
+      redirectUrl: (rawRedirect != null && rawRedirect.isNotEmpty)
+          ? rawRedirect
+          : null,
       instructions: (json['instructions'] ?? '').toString(),
     );
   }
@@ -943,22 +1071,23 @@ class TicketOrder {
     final rawPasses = json['passes'];
     final passes = rawPasses is List
         ? rawPasses
-            .whereType<Map>()
-            .map((e) => GuestPassItem.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map((e) => GuestPassItem.fromJson(Map<String, dynamic>.from(e)))
+              .toList(growable: false)
         : const <GuestPassItem>[];
     return TicketOrder(
       id: _toInt(json['id']),
-      bookingCode: (json['booking_code'] ?? json['bookingCode'] ?? '').toString(),
+      bookingCode: (json['booking_code'] ?? json['bookingCode'] ?? '')
+          .toString(),
       partyTitle: (json['party_title'] ?? json['partyTitle'] ?? '').toString(),
-      requestedDate:
-          (json['requested_date'] ?? json['requestedDate'] ?? '').toString(),
+      requestedDate: (json['requested_date'] ?? json['requestedDate'] ?? '')
+          .toString(),
       timeSlot: (json['time_slot'] ?? json['timeSlot'] ?? '').toString(),
       venueName: (json['venue_name'] ?? json['venueName'] ?? '').toString(),
       ticketCount: _toInt(json['ticket_count'] ?? json['ticketCount'], 1),
       totalPrice: _toDouble(json['total_price'] ?? json['totalPrice']),
-      paymentMethod:
-          (json['payment_method'] ?? json['paymentMethod'] ?? '').toString(),
+      paymentMethod: (json['payment_method'] ?? json['paymentMethod'] ?? '')
+          .toString(),
       paymentStatus:
           (json['payment_status'] ?? json['paymentStatus'] ?? 'pending')
               .toString(),
@@ -1108,9 +1237,12 @@ class LoyaltyProfile {
     final rawTx = json['transactions'];
     final tx = rawTx is List
         ? rawTx
-            .whereType<Map>()
-            .map((e) => LoyaltyTransaction.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map(
+                (e) =>
+                    LoyaltyTransaction.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .toList(growable: false)
         : const <LoyaltyTransaction>[];
     return LoyaltyProfile(
       referralCode: (json['referralCode'] ?? '').toString(),
@@ -1177,29 +1309,33 @@ class CustomerBookingSummary {
     this.passes = const [],
   });
 
-  bool get canCancel => status != 'cancelled' && status != 'rejected' && status != 'completed';
+  bool get canCancel =>
+      status != 'cancelled' && status != 'rejected' && status != 'completed';
 
   factory CustomerBookingSummary.fromJson(Map<String, dynamic> json) {
     final rawPasses = json['passes'];
     final passes = rawPasses is List
         ? rawPasses
-            .whereType<Map>()
-            .map((e) => GuestPassItem.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map((e) => GuestPassItem.fromJson(Map<String, dynamic>.from(e)))
+              .toList(growable: false)
         : const <GuestPassItem>[];
     return CustomerBookingSummary(
       id: _toInt(json['id']),
-      bookingCode: (json['booking_code'] ?? json['bookingCode'] ?? '').toString(),
+      bookingCode: (json['booking_code'] ?? json['bookingCode'] ?? '')
+          .toString(),
       partyTitle: (json['party_title'] ?? json['partyTitle'] ?? '').toString(),
-      requestedDate:
-          (json['requested_date'] ?? json['requestedDate'] ?? '').toString(),
+      requestedDate: (json['requested_date'] ?? json['requestedDate'] ?? '')
+          .toString(),
       guestCount: _toInt(json['guest_count'] ?? json['guestCount']),
       totalPrice: _toDouble(json['total_price'] ?? json['totalPrice']),
       status: (json['status'] ?? 'pending_manager').toString(),
-      managerNote: (json['manager_note'] ?? json['managerNote'] ?? '').toString(),
+      managerNote: (json['manager_note'] ?? json['managerNote'] ?? '')
+          .toString(),
       venueName: (json['venue_name'] ?? json['venueName'] ?? '').toString(),
       timeSlot: (json['time_slot'] ?? json['timeSlot'] ?? '').toString(),
-      bookingType: (json['booking_type'] ?? json['bookingType'] ?? 'package').toString(),
+      bookingType: (json['booking_type'] ?? json['bookingType'] ?? 'package')
+          .toString(),
       passes: passes,
     );
   }
@@ -1258,8 +1394,8 @@ class CustomerReview {
   factory CustomerReview.fromJson(Map<String, dynamic> json) {
     return CustomerReview(
       id: _toInt(json['id']),
-      customerName:
-          (json['customer_name'] ?? json['customerName'] ?? '').toString(),
+      customerName: (json['customer_name'] ?? json['customerName'] ?? '')
+          .toString(),
       rating: _toInt(json['rating'], 5),
       comment: (json['comment'] ?? '').toString(),
       partyType: (json['party_type'] ?? json['partyType'] ?? '').toString(),

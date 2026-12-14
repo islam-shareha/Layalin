@@ -69,7 +69,8 @@ class ImagePickerField extends StatefulWidget {
     ImageFilePicker? fallbackPicker,
     bool? isDesktop,
   }) async {
-    final desktop = isDesktop ??
+    final desktop =
+        isDesktop ??
         (!kIsWeb &&
             (Platform.isWindows || Platform.isLinux || Platform.isMacOS));
     try {
@@ -83,7 +84,8 @@ class ImagePickerField extends StatefulWidget {
     }
   }
 
-  static Future<({Uint8List bytes, String ext})?> _defaultPrimaryPickImage() async {
+  static Future<({Uint8List bytes, String ext})?>
+  _defaultPrimaryPickImage() async {
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       maxWidth: 1600,
@@ -93,7 +95,8 @@ class ImagePickerField extends StatefulWidget {
     return (bytes: bytes, ext: _extractExtension(picked.name));
   }
 
-  static Future<({Uint8List bytes, String ext})?> _defaultFallbackPickImage() async {
+  static Future<({Uint8List bytes, String ext})?>
+  _defaultFallbackPickImage() async {
     final file = await FilePicker.pickFile(type: FileType.image);
     if (file == null) return null;
     final bytes = await file.readAsBytes();
@@ -189,7 +192,9 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
     });
 
     try {
-      final dataUrl = await ImagePickerField.pickAndEncode(picker: widget.picker);
+      final dataUrl = await ImagePickerField.pickAndEncode(
+        picker: widget.picker,
+      );
       if (!mounted) return;
       if (dataUrl == null) {
         setState(() => _picking = false);
@@ -251,7 +256,9 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
         color: colors.subtle,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: _errorText != null ? colors.statusRejected : colors.borderHairline,
+          color: _errorText != null
+              ? colors.statusRejected
+              : colors.borderHairline,
         ),
       ),
       child: Column(
@@ -276,9 +283,7 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
                   children: [
                     Text(
                       widget.label ?? strings.t('avatar_optional'),
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
+                      style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: colors.inkMuted),
                     ),
                     const SizedBox(height: 8),
@@ -288,22 +293,29 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
                       children: [
                         OutlinedButton.icon(
                           key: const ValueKey('image_picker_pick_button'),
-                          onPressed:
-                              (widget.enabled && !_picking) ? _handlePick : null,
+                          onPressed: (widget.enabled && !_picking)
+                              ? _handlePick
+                              : null,
                           icon: _picking
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
-                              : const Icon(Icons.add_a_photo_outlined, size: 18),
+                              : const Icon(
+                                  Icons.add_a_photo_outlined,
+                                  size: 18,
+                                ),
                           label: Text(strings.t('pick_photo')),
                         ),
                         if (hasImage)
                           TextButton(
                             key: const ValueKey('image_picker_clear_button'),
-                            onPressed:
-                                (widget.enabled && !_picking) ? _handleClear : null,
+                            onPressed: (widget.enabled && !_picking)
+                                ? _handleClear
+                                : null,
                             child: Text(strings.t('remove_photo')),
                           ),
                       ],
@@ -318,9 +330,7 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
             Text(
               _errorText!,
               key: const ValueKey('image_picker_error'),
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
+              style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: colors.statusRejected),
             ),
           ],

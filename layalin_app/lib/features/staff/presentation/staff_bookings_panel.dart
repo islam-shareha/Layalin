@@ -49,10 +49,9 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
         repo.getEquipment(),
       ]);
       if (!mounted) return;
-      final page = results[0] as ({
-        List<StaffBooking> bookings,
-        CursorPagination pagination
-      });
+      final page =
+          results[0]
+              as ({List<StaffBooking> bookings, CursorPagination pagination});
       setState(() {
         _bookings = page.bookings;
         _events = results[1] as List<CustomerEvent>;
@@ -85,9 +84,7 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
         ),
         content: TextField(
           controller: noteController,
-          decoration: InputDecoration(
-            labelText: strings.t('rejection_reason'),
-          ),
+          decoration: InputDecoration(labelText: strings.t('rejection_reason')),
         ),
         actions: [
           TextButton(
@@ -103,7 +100,9 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
     );
     if (confirmed != true || !mounted) return;
     try {
-      await ref.read(staffRepositoryProvider).decideBooking(
+      await ref
+          .read(staffRepositoryProvider)
+          .decideBooking(
             bookingId: booking.id,
             decision: decision,
             note: noteController.text,
@@ -111,9 +110,8 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
       if (mounted) await _loadAll();
     } on ApiException catch (err) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       }
     }
   }
@@ -128,9 +126,7 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
         content: TextField(
           controller: namesController,
           maxLines: 4,
-          decoration: InputDecoration(
-            hintText: strings.t('guest_names_hint'),
-          ),
+          decoration: InputDecoration(hintText: strings.t('guest_names_hint')),
         ),
         actions: [
           TextButton(
@@ -158,9 +154,8 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
       if (mounted) await _loadAll();
     } on ApiException catch (err) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       }
     }
   }
@@ -171,9 +166,8 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
       if (mounted) await _loadAll();
     } on ApiException catch (err) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       }
     }
   }
@@ -206,9 +200,11 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
                 'cancelled',
               ])
                 ChoiceChip(
-                  label: Text(status == 'all'
-                      ? strings.t('category_all')
-                      : StatusBadge.resolveLabel(context, status)),
+                  label: Text(
+                    status == 'all'
+                        ? strings.t('category_all')
+                        : StatusBadge.resolveLabel(context, status),
+                  ),
                   selected: _statusFilter == status,
                   onSelected: (selected) {
                     if (!selected) return;
@@ -236,9 +232,7 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
                         Expanded(
                           child: Text(
                             '${b.partyTitle} (${b.bookingCode})',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
+                            style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
@@ -297,9 +291,7 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
             const SizedBox(height: 12),
             Text(
               strings.t('events_packages'),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
+              style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
@@ -307,7 +299,9 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
               Card(
                 child: ListTile(
                   title: Text(ev.title),
-                  subtitle: Text('${ev.venueName} • ${ev.price.toStringAsFixed(0)} ${strings.t('egp')}'),
+                  subtitle: Text(
+                    '${ev.venueName} • ${ev.price.toStringAsFixed(0)} ${strings.t('egp')}',
+                  ),
                   trailing: PdfDownloadButton(
                     path: '/api/events/${ev.id}/summary-pdf',
                     fileName: 'event-${ev.id}.pdf',
@@ -320,9 +314,7 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
             const SizedBox(height: 12),
             Text(
               strings.t('extra_equipment'),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
+              style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
@@ -330,7 +322,9 @@ class _StaffBookingsPanelState extends ConsumerState<StaffBookingsPanel> {
               Card(
                 child: ListTile(
                   title: Text(item.name),
-                  subtitle: Text('${item.price.toStringAsFixed(0)} ${strings.t('egp')}'),
+                  subtitle: Text(
+                    '${item.price.toStringAsFixed(0)} ${strings.t('egp')}',
+                  ),
                   trailing: widget.isManager
                       ? IconButton(
                           onPressed: () => _deleteEquipment(item),

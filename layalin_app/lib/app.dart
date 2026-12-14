@@ -37,13 +37,16 @@ class LayalinApp extends ConsumerWidget {
 List<dynamic> buildLayalinShellOverrides() {
   return [
     customerScreenBuilderProvider.overrideWith(
-      (ref) => (context, panel) => CustomerShell(initialPanel: panel),
+      (ref) =>
+          (context, panel) => CustomerShell(initialPanel: panel),
     ),
     staffScreenBuilderProvider.overrideWith(
-      (ref) => (context, panel) => StaffShell(initialPanel: panel),
+      (ref) =>
+          (context, panel) => StaffShell(initialPanel: panel),
     ),
     managerScreenBuilderProvider.overrideWith(
-      (ref) => (context) => const ManagerShell(),
+      (ref) =>
+          (context) => const ManagerShell(),
     ),
   ];
 }

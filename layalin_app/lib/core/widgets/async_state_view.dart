@@ -28,8 +28,8 @@ class AsyncStateView<T> extends StatelessWidget {
     this.emptyTitle,
     this.emptySubtitle,
     this.emptyIcon,
-  })  : errorMessage = null,
-        _mode = _AsyncViewMode.asyncValue;
+  }) : errorMessage = null,
+       _mode = _AsyncViewMode.asyncValue;
 
   /// Standalone empty-state view when there are no items or sections to render.
   const AsyncStateView.empty({
@@ -38,37 +38,34 @@ class AsyncStateView<T> extends StatelessWidget {
     this.emptySubtitle,
     this.emptyIcon,
     this.onRetry,
-  })  : value = null,
-        builder = null,
-        isEmpty = null,
-        errorMessage = null,
-        _mode = _AsyncViewMode.empty;
+  }) : value = null,
+       builder = null,
+       isEmpty = null,
+       errorMessage = null,
+       _mode = _AsyncViewMode.empty;
 
   /// Standalone error-state view with retry action.
-  const AsyncStateView.error({
-    super.key,
-    required String message,
-    this.onRetry,
-  })  : value = null,
-        builder = null,
-        isEmpty = null,
-        emptyTitle = null,
-        emptySubtitle = null,
-        emptyIcon = null,
-        errorMessage = message,
-        _mode = _AsyncViewMode.error;
+  const AsyncStateView.error({super.key, required String message, this.onRetry})
+    : value = null,
+      builder = null,
+      isEmpty = null,
+      emptyTitle = null,
+      emptySubtitle = null,
+      emptyIcon = null,
+      errorMessage = message,
+      _mode = _AsyncViewMode.error;
 
   /// Standalone loading-state view.
   const AsyncStateView.loading({super.key})
-      : value = null,
-        builder = null,
-        isEmpty = null,
-        onRetry = null,
-        emptyTitle = null,
-        emptySubtitle = null,
-        emptyIcon = null,
-        errorMessage = null,
-        _mode = _AsyncViewMode.loading;
+    : value = null,
+      builder = null,
+      isEmpty = null,
+      onRetry = null,
+      emptyTitle = null,
+      emptySubtitle = null,
+      emptyIcon = null,
+      errorMessage = null,
+      _mode = _AsyncViewMode.loading;
 
   @override
   Widget build(BuildContext context) {
@@ -77,18 +74,19 @@ class AsyncStateView<T> extends StatelessWidget {
       _AsyncViewMode.empty => _buildEmpty(context),
       _AsyncViewMode.error => _buildError(context, errorMessage!),
       _AsyncViewMode.asyncValue => value!.when(
-          loading: () => _buildLoading(context),
-          error: (err, _) => _buildError(context, err),
-          data: (data) {
-            final emptyCheck = isEmpty?.call(data) ??
-                (data is Iterable && data.isEmpty) ||
-                    (data is Map && data.isEmpty);
-            if (emptyCheck) {
-              return _buildEmpty(context);
-            }
-            return builder!(data);
-          },
-        ),
+        loading: () => _buildLoading(context),
+        error: (err, _) => _buildError(context, err),
+        data: (data) {
+          final emptyCheck =
+              isEmpty?.call(data) ??
+              (data is Iterable && data.isEmpty) ||
+                  (data is Map && data.isEmpty);
+          if (emptyCheck) {
+            return _buildEmpty(context);
+          }
+          return builder!(data);
+        },
+      ),
     };
   }
 
@@ -149,9 +147,9 @@ class AsyncStateView<T> extends StatelessWidget {
                     message,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: colors.inkPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      color: colors.inkPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   if (onRetry != null) ...[
                     const SizedBox(height: 16),
@@ -195,11 +193,12 @@ class AsyncStateView<T> extends StatelessWidget {
                     emptyTitle ?? strings.t('empty_title'),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: colors.inkPrimary,
-                        ),
+                      fontWeight: FontWeight.w700,
+                      color: colors.inkPrimary,
+                    ),
                   ),
-                  if (emptySubtitle != null && emptySubtitle!.trim().isNotEmpty) ...[
+                  if (emptySubtitle != null &&
+                      emptySubtitle!.trim().isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(
                       emptySubtitle!,

@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:layalin_app/app.dart';
 import 'package:layalin_app/core/network/api_client.dart';
 import 'package:layalin_app/core/network/providers.dart';
-import 'package:layalin_app/features/auth/login_screen.dart';
+import 'package:layalin_app/features/auth/presentation/login_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _SmokeAdapter implements HttpClientAdapter {

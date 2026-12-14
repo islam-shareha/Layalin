@@ -85,7 +85,9 @@ class _NotificationsEmailPanelState
     final strings = AppStrings.of(context);
     setState(() => _sending = true);
     try {
-      await ref.read(staffRepositoryProvider).sendEmail(
+      await ref
+          .read(staffRepositoryProvider)
+          .sendEmail(
             recipientEmail: _recipientController.text,
             subject: _subjectController.text,
             message: _bodyController.text,
@@ -93,15 +95,13 @@ class _NotificationsEmailPanelState
       if (!mounted) return;
       _subjectController.clear();
       _bodyController.clear();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.t('email_sent_ok'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('email_sent_ok'))));
       await _load();
     } on ApiException catch (err) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -129,9 +129,7 @@ class _NotificationsEmailPanelState
                 Expanded(
                   child: Text(
                     strings.t('staff_notifications'),
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
+                    style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -176,9 +174,7 @@ class _NotificationsEmailPanelState
           if (widget.showEmail) ...[
             Text(
               strings.t('staff_email'),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
+              style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 10),
@@ -190,8 +186,7 @@ class _NotificationsEmailPanelState
                   for (final r in _recipients.take(8))
                     ActionChip(
                       label: Text('${r.fullName} (${r.email})'),
-                      onPressed: () =>
-                          _recipientController.text = r.email,
+                      onPressed: () => _recipientController.text = r.email,
                     ),
                 ],
               ),
@@ -243,9 +238,7 @@ class _NotificationsEmailPanelState
               const SizedBox(height: 14),
               Text(
                 strings.t('sent_history'),
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
+                style: Theme.of(context).textTheme.titleSmall
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
@@ -253,8 +246,15 @@ class _NotificationsEmailPanelState
                 Card(
                   child: ListTile(
                     title: Text('${log.subject} → ${log.recipientEmail}'),
-                    subtitle: Text(log.body, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    trailing: StatusBadge(status: log.deliveryStatus, compact: true),
+                    subtitle: Text(
+                      log.body,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: StatusBadge(
+                      status: log.deliveryStatus,
+                      compact: true,
+                    ),
                   ),
                 ),
             ],

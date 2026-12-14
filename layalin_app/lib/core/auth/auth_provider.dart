@@ -66,7 +66,9 @@ class AuthController extends AsyncNotifier<AppUser?> {
     );
     final rawUser = res['user'];
     if (rawUser is! Map) {
-      throw const ApiException(message: 'Unexpected login response from server.');
+      throw const ApiException(
+        message: 'Unexpected login response from server.',
+      );
     }
     final user = AppUser.fromJson(Map<String, dynamic>.from(rawUser));
     if (ref.mounted) {

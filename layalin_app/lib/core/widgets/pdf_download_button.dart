@@ -104,33 +104,25 @@ class _PdfDownloadButtonState extends ConsumerState<PdfDownloadButton> {
         await widget.onFileReady!(file, safeName);
       } else if (widget.share) {
         await SharePlus.instance.share(
-          ShareParams(
-            files: <XFile>[XFile(file.path)],
-            text: safeName,
-          ),
+          ShareParams(files: <XFile>[XFile(file.path)], text: safeName),
         );
       } else {
         final result = await OpenFilex.open(file.path);
         if (result.type != ResultType.done) {
           await SharePlus.instance.share(
-            ShareParams(
-              files: <XFile>[XFile(file.path)],
-              text: safeName,
-            ),
+            ShareParams(files: <XFile>[XFile(file.path)], text: safeName),
           );
         }
       }
     } on ApiException catch (err) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.t('pdf_error'))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.t('pdf_error'))));
       }
     } finally {
       if (mounted) {

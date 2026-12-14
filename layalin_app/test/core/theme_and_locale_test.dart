@@ -19,9 +19,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-          ],
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
           child: Consumer(
             builder: (context, ref, _) {
               final themeMode = ref.watch(themeModeProvider);
@@ -80,8 +78,12 @@ void main() {
 
       // Switch locale to English LTR and theme mode to Light.
       final container = ProviderScope.containerOf(capturedContext);
-      await container.read(localeProvider.notifier).setLocale(const Locale('en'));
-      await container.read(themeModeProvider.notifier).setThemeMode(ThemeMode.light);
+      await container
+          .read(localeProvider.notifier)
+          .setLocale(const Locale('en'));
+      await container
+          .read(themeModeProvider.notifier)
+          .setThemeMode(ThemeMode.light);
       await tester.pumpAndSettle();
 
       expect(Directionality.of(capturedContext), equals(TextDirection.ltr));
@@ -110,7 +112,10 @@ void main() {
     try {
       final theme = buildLayalinTheme(Brightness.dark);
       expect(theme.textTheme.bodyMedium?.fontFamily, equals('Cairo'));
-      expect(theme.textTheme.bodyMedium?.fontFamilyFallback, contains('Tajawal'));
+      expect(
+        theme.textTheme.bodyMedium?.fontFamilyFallback,
+        contains('Tajawal'),
+      );
 
       await tester.pumpWidget(
         MaterialApp(

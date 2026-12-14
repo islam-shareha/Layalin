@@ -103,21 +103,17 @@ class _TicketsTabState extends ConsumerState<TicketsTab> {
   Future<void> _joinWaitlist({int? eventId, int? offerId}) async {
     final strings = AppStrings.of(context);
     try {
-      await ref.read(customerRepositoryProvider).joinWaitlist(
-            eventId: eventId,
-            offerId: offerId,
-            ticketsWanted: 1,
-          );
+      await ref
+          .read(customerRepositoryProvider)
+          .joinWaitlist(eventId: eventId, offerId: offerId, ticketsWanted: 1);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.t('waitlist_joined'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('waitlist_joined'))));
       await _loadAll();
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -127,9 +123,8 @@ class _TicketsTabState extends ConsumerState<TicketsTab> {
       if (mounted) await _loadAll();
     } on ApiException catch (err) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       }
     }
   }
@@ -167,10 +162,7 @@ class _TicketsTabState extends ConsumerState<TicketsTab> {
       return const AsyncStateView<void>.loading();
     }
     if (_error != null) {
-      return AsyncStateView<void>.error(
-        message: _error!,
-        onRetry: _loadAll,
-      );
+      return AsyncStateView<void>.error(message: _error!, onRetry: _loadAll);
     }
 
     return RefreshIndicator(
@@ -187,17 +179,12 @@ class _TicketsTabState extends ConsumerState<TicketsTab> {
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.stars_rounded,
-                          color: colors.accentBright,
-                        ),
+                        Icon(Icons.stars_rounded, color: colors.accentBright),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             strings.t('loyalty_card_title'),
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
+                            style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
@@ -229,9 +216,7 @@ class _TicketsTabState extends ConsumerState<TicketsTab> {
           ],
           Text(
             strings.t('upcoming_ticket_events'),
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
+            style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
@@ -252,9 +237,7 @@ class _TicketsTabState extends ConsumerState<TicketsTab> {
                         Expanded(
                           child: Text(
                             ev.title,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
+                            style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
@@ -296,7 +279,10 @@ class _TicketsTabState extends ConsumerState<TicketsTab> {
                           OutlinedButton.icon(
                             key: ValueKey('waitlist_join_event_${ev.id}'),
                             onPressed: () => _joinWaitlist(eventId: ev.id),
-                            icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                            icon: const Icon(
+                              Icons.notifications_active_outlined,
+                              size: 18,
+                            ),
                             label: Text(strings.t('join_waitlist')),
                           )
                         else
@@ -329,15 +315,16 @@ class _TicketsTabState extends ConsumerState<TicketsTab> {
                         children: [
                           Text(
                             offer.venueName,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
+                            style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '${offer.eventDate} • ${offer.eventTime}',
-                            style: TextStyle(color: colors.inkMuted, fontSize: 12),
+                            style: TextStyle(
+                              color: colors.inkMuted,
+                              fontSize: 12,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -376,9 +363,7 @@ class _TicketsTabState extends ConsumerState<TicketsTab> {
             const SizedBox(height: 10),
             Text(
               strings.t('my_waitlist'),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
+              style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
@@ -398,9 +383,7 @@ class _TicketsTabState extends ConsumerState<TicketsTab> {
             const SizedBox(height: 16),
             Text(
               strings.t('my_tickets'),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
+              style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
@@ -416,13 +399,14 @@ class _TicketsTabState extends ConsumerState<TicketsTab> {
                           Expanded(
                             child: Text(
                               '${ticket.partyTitle} (${ticket.bookingCode})',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
+                              style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ),
-                          StatusBadge(status: ticket.paymentStatus, compact: true),
+                          StatusBadge(
+                            status: ticket.paymentStatus,
+                            compact: true,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -535,7 +519,8 @@ class _TicketCheckoutSheetState extends ConsumerState<_TicketCheckoutSheet> {
   }
 
   double get _estimatedFinal {
-    final after = _baseTotal - _promoDiscount - _referralDiscount - _redeemPoints;
+    final after =
+        _baseTotal - _promoDiscount - _referralDiscount - _redeemPoints;
     return after < 0 ? 0 : after;
   }
 
@@ -578,7 +563,9 @@ class _TicketCheckoutSheetState extends ConsumerState<_TicketCheckoutSheet> {
       _error = null;
     });
     try {
-      final result = await ref.read(customerRepositoryProvider).purchaseTickets(
+      final result = await ref
+          .read(customerRepositoryProvider)
+          .purchaseTickets(
             TicketPurchasePayload(
               eventId: widget.eventId,
               offerId: widget.offerId,
@@ -636,9 +623,7 @@ class _TicketCheckoutSheetState extends ConsumerState<_TicketCheckoutSheet> {
           children: [
             Text(
               widget.title,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
+              style: Theme.of(context).textTheme.titleLarge
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 12),

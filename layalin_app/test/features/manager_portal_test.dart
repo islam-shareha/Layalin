@@ -100,85 +100,82 @@ void main() {
     );
   }
 
-  test(
-    'ManagerRepository handles booking assign/payment, dashboard sales, and customer force delete',
-    () async {
-      final calls = <String>[];
-      final adapter = _FakeHttpClientAdapter((options, _, _) async {
-        calls.add('${options.method} ${options.path}');
-        if (options.path == '/api/manager/bookings/9/assign-staff' &&
-            options.method == 'POST') {
-          return _jsonResponse(200, {'ok': true});
-        }
-        if (options.path == '/api/bookings/9/payments' &&
-            options.method == 'POST') {
-          final body = Map<String, dynamic>.from(options.data as Map);
-          return _jsonResponse(201, {
-            'payment': {'id': 1, 'amount': body['amount'], 'kind': body['kind']},
-          });
-        }
-        if (options.path == '/api/dashboard/sales') {
-          return _jsonResponse(200, {
-            'month': '2026-12',
-            'currency': 'EGP',
-            'summary': {
-              'totalSales': 125000,
-              'totalCollected': 80000,
-              'totalOutstanding': 45000,
-              'totalRefunds': 2000,
-              'netSales': 123000,
-              'bookingsCount': 14,
+  test('ManagerRepository handles booking assign/payment, dashboard sales, and customer force delete', () async {
+    final calls = <String>[];
+    final adapter = _FakeHttpClientAdapter((options, _, _) async {
+      calls.add('${options.method} ${options.path}');
+      if (options.path == '/api/manager/bookings/9/assign-staff' &&
+          options.method == 'POST') {
+        return _jsonResponse(200, {'ok': true});
+      }
+      if (options.path == '/api/bookings/9/payments' &&
+          options.method == 'POST') {
+        final body = Map<String, dynamic>.from(options.data as Map);
+        return _jsonResponse(201, {
+          'payment': {'id': 1, 'amount': body['amount'], 'kind': body['kind']},
+        });
+      }
+      if (options.path == '/api/dashboard/sales') {
+        return _jsonResponse(200, {
+          'month': '2026-12',
+          'currency': 'EGP',
+          'summary': {
+            'totalSales': 125000,
+            'totalCollected': 80000,
+            'totalOutstanding': 45000,
+            'totalRefunds': 2000,
+            'netSales': 123000,
+            'bookingsCount': 14,
+          },
+          'staff': [
+            {
+              'userId': 2,
+              'name': 'Sara',
+              'sales': 35000,
+              'collected': 20000,
+              'bookings': 4,
+              'target': 50000,
+              'percent': 70.0,
             },
-            'staff': [
-              {
-                'userId': 2,
-                'name': 'Sara',
-                'sales': 35000,
-                'collected': 20000,
-                'bookings': 4,
-                'target': 50000,
-                'percent': 70.0,
-              },
-            ],
-            'topEvents': [],
+          ],
+          'topEvents': [],
+        });
+      }
+      if (options.uri.path == '/api/manager/customers/5' &&
+          options.method == 'DELETE') {
+        final force = options.uri.queryParameters['force'] == 'true';
+        if (!force) {
+          return _jsonResponse(409, {
+            'error': 'Has linked bookings',
+            'can_force': true,
+            'bookings_count': 2,
           });
         }
-        if (options.uri.path == '/api/manager/customers/5' &&
-            options.method == 'DELETE') {
-          final force = options.uri.queryParameters['force'] == 'true';
-          if (!force) {
-            return _jsonResponse(409, {
-              'error': 'Has linked bookings',
-              'can_force': true,
-              'bookings_count': 2,
-            });
-          }
-          return _jsonResponse(200, {'deleted': true, 'id': 5});
-        }
-        return _jsonResponse(404, {'error': 'Not found'});
-      });
+        return _jsonResponse(200, {'deleted': true, 'id': 5});
+      }
+      return _jsonResponse(404, {'error': 'Not found'});
+    });
 
-      final container = await createContainer(adapter);
-      addTearDown(container.dispose);
-      final repo = container.read(managerRepositoryProvider);
+    final container = await createContainer(adapter);
+    addTearDown(container.dispose);
+    final repo = container.read(managerRepositoryProvider);
 
-      await repo.assignStaffToBooking(bookingId: 9, staffUserId: 2);
-      await repo.recordBookingPayment(
-        bookingId: 9,
-        amount: 5000,
-        kind: 'deposit',
-        method: 'cash',
-      );
-      final sales = await repo.getSalesDashboard();
-      expect(sales.totalSales, equals(125000));
-      expect(sales.staffRows.single.name, equals('Sara'));
+    await repo.assignStaffToBooking(bookingId: 9, staffUserId: 2);
+    await repo.recordBookingPayment(
+      bookingId: 9,
+      amount: 5000,
+      kind: 'deposit',
+      method: 'cash',
+    );
+    final sales = await repo.getSalesDashboard();
+    expect(sales.totalSales, equals(125000));
+    expect(sales.staffRows.single.name, equals('Sara'));
 
-      final res1 = await repo.deleteCustomerAccount(5, force: false);
-      expect(res1.needsForceConfirmation, isTrue);
-      final res2 = await repo.deleteCustomerAccount(5, force: true);
-      expect(res2.deleted, isTrue);
-    },
-  );
+    final res1 = await repo.deleteCustomerAccount(5, force: false);
+    expect(res1.needsForceConfirmation, isTrue);
+    final res2 = await repo.deleteCustomerAccount(5, force: true);
+    expect(res2.deleted, isTrue);
+  });
 
   testWidgets(
     'AccountAuditVisibilityPanel updates portal visibility and triggers visibilityProvider refresh',
@@ -199,9 +196,7 @@ void main() {
           case '/api/manager/portal-visibility':
             if (options.method == 'PUT') {
               savedVisibility = Map<String, dynamic>.from(options.data as Map);
-              return _jsonResponse(200, {
-                'visibility': savedVisibility,
-              });
+              return _jsonResponse(200, {'visibility': savedVisibility});
             }
             return _jsonResponse(200, {
               'visibility': {
@@ -277,7 +272,9 @@ void main() {
             return _jsonResponse(200, {
               'visibility': {
                 'staff': {for (final k in PortalVisibility.staffKeys) k: false},
-                'client': {for (final k in PortalVisibility.clientKeys) k: false},
+                'client': {
+                  for (final k in PortalVisibility.clientKeys) k: false,
+                },
               },
             });
           case '/api/manager/bookings':
@@ -316,7 +313,11 @@ void main() {
           case '/api/manager/venues':
             return _jsonResponse(200, {'venues': []});
           case '/api/rg/catalog':
-            return _jsonResponse(200, {'venues': [], 'items': [], 'packages': []});
+            return _jsonResponse(200, {
+              'venues': [],
+              'items': [],
+              'packages': [],
+            });
           case '/api/manager/customers':
             return _jsonResponse(200, {
               'customers': [],
@@ -324,7 +325,11 @@ void main() {
             });
           case '/api/cancellation-policy':
             return _jsonResponse(200, {
-              'policy': {'deadlineHours': 48, 'refundPercent': 70, 'lateRefundPercent': 20},
+              'policy': {
+                'deadlineHours': 48,
+                'refundPercent': 70,
+                'lateRefundPercent': 20,
+              },
             });
           case '/api/gallery':
             return _jsonResponse(200, {'items': []});

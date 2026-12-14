@@ -132,7 +132,9 @@ class _StaffAndCustomersPanelState
     if (ok != true || u.isEmpty || p.isEmpty || !mounted) return;
 
     try {
-      await ref.read(managerRepositoryProvider).createStaffAccount(
+      await ref
+          .read(managerRepositoryProvider)
+          .createStaffAccount(
             username: u,
             password: p,
             fullName: n.isEmpty ? u : n,
@@ -141,9 +143,8 @@ class _StaffAndCustomersPanelState
       await _loadAll();
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -192,20 +193,16 @@ class _StaffAndCustomersPanelState
     if (ok != true || !mounted) return;
 
     try {
-      await ref.read(managerRepositoryProvider).setStaffTarget(
-            userId: s.id,
-            month: month,
-            targetAmount: target,
-          );
+      await ref
+          .read(managerRepositoryProvider)
+          .setStaffTarget(userId: s.id, month: month, targetAmount: target);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(strings.t('save'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('save'))));
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -240,16 +237,17 @@ class _StaffAndCustomersPanelState
       if (mounted) await _loadAll();
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
   Future<void> _saveCancellationPolicy() async {
     final strings = AppStrings.of(context);
     try {
-      await ref.read(managerRepositoryProvider).updateCancellationPolicy(
+      await ref
+          .read(managerRepositoryProvider)
+          .updateCancellationPolicy(
             CancellationPolicyConfig(
               deadlineHours: int.tryParse(_deadlineCtrl.text.trim()) ?? 48,
               refundPercent: double.tryParse(_refundCtrl.text.trim()) ?? 70,
@@ -258,14 +256,12 @@ class _StaffAndCustomersPanelState
             ),
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(strings.t('save'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('save'))));
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -338,74 +334,74 @@ class _StaffAndCustomersPanelState
                   },
                 )
               : _tabIndex == 1
-                  ? ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _customers.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final c = _customers[i];
-                        return Card(
-                          child: ListTile(
-                            title: Text(c.fullName),
-                            subtitle: Text('${c.phone} · ${c.email}'),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Switch(
-                                  value: c.isActive,
-                                  onChanged: (v) async {
-                                    await ref
-                                        .read(managerRepositoryProvider)
-                                        .toggleCustomerStatus(
-                                          customerId: c.id,
-                                          active: v,
-                                        );
-                                    if (mounted) await _loadAll();
-                                  },
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete_outline),
-                                  onPressed: () => _deleteCustomer(c),
-                                ),
-                              ],
+              ? ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _customers.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) {
+                    final c = _customers[i];
+                    return Card(
+                      child: ListTile(
+                        title: Text(c.fullName),
+                        subtitle: Text('${c.phone} · ${c.email}'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Switch(
+                              value: c.isActive,
+                              onChanged: (v) async {
+                                await ref
+                                    .read(managerRepositoryProvider)
+                                    .toggleCustomerStatus(
+                                      customerId: c.id,
+                                      active: v,
+                                    );
+                                if (mounted) await _loadAll();
+                              },
                             ),
-                          ),
-                        );
-                      },
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        TextField(
-                          controller: _deadlineCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Deadline Hours',
-                          ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () => _deleteCustomer(c),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _refundCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Refund % (Before Deadline)',
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _lateRefundCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Late Refund %',
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: _saveCancellationPolicy,
-                          child: Text(strings.t('save')),
-                        ),
-                      ],
+                      ),
+                    );
+                  },
+                )
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    TextField(
+                      controller: _deadlineCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Deadline Hours',
+                      ),
                     ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _refundCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Refund % (Before Deadline)',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _lateRefundCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Late Refund %',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _saveCancellationPolicy,
+                      child: Text(strings.t('save')),
+                    ),
+                  ],
+                ),
         ),
       ],
     );

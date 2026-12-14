@@ -58,9 +58,8 @@ class _PartyOffersPanelState extends ConsumerState<PartyOffersPanel> {
       if (mounted) await _load();
     } on ApiException catch (err) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       }
     }
   }
@@ -85,29 +84,39 @@ class _PartyOffersPanelState extends ConsumerState<PartyOffersPanel> {
               children: [
                 TextField(
                   controller: venueCtrl,
-                  decoration: InputDecoration(labelText: strings.t('venue_name')),
+                  decoration: InputDecoration(
+                    labelText: strings.t('venue_name'),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: dateCtrl,
-                  decoration: InputDecoration(labelText: strings.t('requested_date')),
+                  decoration: InputDecoration(
+                    labelText: strings.t('requested_date'),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: timeCtrl,
-                  decoration: InputDecoration(labelText: strings.t('time_slot')),
+                  decoration: InputDecoration(
+                    labelText: strings.t('time_slot'),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: priceCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: strings.t('ticket_price')),
+                  decoration: InputDecoration(
+                    labelText: strings.t('ticket_price'),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: limitCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: strings.t('ticket_limit')),
+                  decoration: InputDecoration(
+                    labelText: strings.t('ticket_limit'),
+                  ),
                 ),
                 const SizedBox(height: 10),
                 ImagePickerField(
@@ -144,9 +153,8 @@ class _PartyOffersPanelState extends ConsumerState<PartyOffersPanel> {
       if (mounted) await _load();
     } on ApiException catch (err) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       }
     }
   }

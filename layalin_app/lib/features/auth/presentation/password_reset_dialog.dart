@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/auth/auth_provider.dart';
-import '../../core/l10n/app_strings.dart';
-import '../../core/network/api_exception.dart';
-import '../../core/theme/layalin_theme.dart';
-import '../../core/utils/validators.dart';
+import '../../../core/auth/auth_provider.dart';
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/theme/layalin_theme.dart';
+import '../../../core/utils/validators.dart';
 
 /// Two-step dialog for `/api/auth/password-reset/request` and `/api/auth/password-reset/complete`.
 class PasswordResetDialog extends ConsumerStatefulWidget {
@@ -14,10 +14,7 @@ class PasswordResetDialog extends ConsumerStatefulWidget {
   const PasswordResetDialog({super.key, this.initialIdentifier});
 
   /// Opens [PasswordResetDialog] as a modal dialog.
-  static Future<bool?> show(
-    BuildContext context, {
-    String? initialIdentifier,
-  }) {
+  static Future<bool?> show(BuildContext context, {String? initialIdentifier}) {
     return showDialog<bool>(
       context: context,
       builder: (_) => PasswordResetDialog(initialIdentifier: initialIdentifier),
@@ -106,9 +103,8 @@ class _PasswordResetDialogState extends ConsumerState<PasswordResetDialog> {
       final feedback = serverMessage.isNotEmpty
           ? serverMessage
           : strings.t('password_reset_success');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(feedback)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(feedback)));
       Navigator.of(context).pop(true);
     } on ApiException catch (err) {
       if (mounted) setState(() => _errorMessage = err.message);
@@ -161,9 +157,7 @@ class _PasswordResetDialogState extends ConsumerState<PasswordResetDialog> {
                   children: [
                     Text(
                       strings.t('password_reset_step1_hint'),
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
+                      style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: colors.inkMuted),
                     ),
                     const SizedBox(height: 12),
@@ -192,9 +186,7 @@ class _PasswordResetDialogState extends ConsumerState<PasswordResetDialog> {
                   children: [
                     Text(
                       _infoMessage ?? strings.t('password_reset_step2_hint'),
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
+                      style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: colors.inkMuted),
                     ),
                     if (_devCode != null) ...[
@@ -299,8 +291,8 @@ class _PasswordResetDialogState extends ConsumerState<PasswordResetDialog> {
                       ),
                       validator: (value) =>
                           (value ?? '') == _newPasswordController.text
-                              ? null
-                              : strings.t('passwords_mismatch'),
+                          ? null
+                          : strings.t('passwords_mismatch'),
                     ),
                   ],
                 ),
@@ -314,15 +306,16 @@ class _PasswordResetDialogState extends ConsumerState<PasswordResetDialog> {
             onPressed: _submitting
                 ? null
                 : () => setState(() {
-                      _isStep2 = false;
-                      _errorMessage = null;
-                    }),
+                    _isStep2 = false;
+                    _errorMessage = null;
+                  }),
             child: Text(strings.t('back')),
           )
         else
           TextButton(
-            onPressed:
-                _submitting ? null : () => Navigator.of(context).pop(false),
+            onPressed: _submitting
+                ? null
+                : () => Navigator.of(context).pop(false),
             child: Text(strings.t('cancel')),
           ),
         if (!_isStep2)

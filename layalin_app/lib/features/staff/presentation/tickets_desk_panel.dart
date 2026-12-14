@@ -21,7 +21,11 @@ class TicketsDeskPanel extends ConsumerStatefulWidget {
 }
 
 class _TicketsDeskPanelState extends ConsumerState<TicketsDeskPanel> {
-  static const List<String> _deskMethods = <String>['cash', 'fawry', 'instapay'];
+  static const List<String> _deskMethods = <String>[
+    'cash',
+    'fawry',
+    'instapay',
+  ];
 
   bool _loading = true;
   bool _submitting = false;
@@ -73,8 +77,9 @@ class _TicketsDeskPanelState extends ConsumerState<TicketsDeskPanel> {
         _customers = customers;
         _pending = pending;
         _selectedEventId ??= _events.isNotEmpty ? _events.first.id : null;
-        _selectedCustomerId ??=
-            _customers.isNotEmpty ? _customers.first.id : null;
+        _selectedCustomerId ??= _customers.isNotEmpty
+            ? _customers.first.id
+            : null;
         _loading = false;
       });
     } on ApiException catch (err) {
@@ -101,14 +106,17 @@ class _TicketsDeskPanelState extends ConsumerState<TicketsDeskPanel> {
 
     setState(() => _submitting = true);
     try {
-      final passes = await ref.read(staffRepositoryProvider).collectDeskTickets(
+      final passes = await ref
+          .read(staffRepositoryProvider)
+          .collectDeskTickets(
             DeskTicketCollectPayload(
               customerId: customerId,
               eventId: eventId,
               tickets: count,
               method: _method,
-              transferImage:
-                  _method == 'instapay' ? _transferImageBase64 : null,
+              transferImage: _method == 'instapay'
+                  ? _transferImageBase64
+                  : null,
               promoCode: _promoCtrl.text,
             ),
           );
@@ -117,22 +125,19 @@ class _TicketsDeskPanelState extends ConsumerState<TicketsDeskPanel> {
         _issuedPasses = passes;
         _submitting = false;
       });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(strings.t('confirm'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('confirm'))));
       await _loadAll();
     } on FormatException catch (err) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -166,17 +171,15 @@ class _TicketsDeskPanelState extends ConsumerState<TicketsDeskPanel> {
     if (confirmed != true || reference.isEmpty || !mounted) return;
 
     try {
-      await ref.read(staffRepositoryProvider).confirmPendingTicket(
-            bookingId: ticket.id,
-            reference: reference,
-          );
+      await ref
+          .read(staffRepositoryProvider)
+          .confirmPendingTicket(bookingId: ticket.id, reference: reference);
       if (!mounted) return;
       await _loadAll();
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -246,7 +249,9 @@ class _TicketsDeskPanelState extends ConsumerState<TicketsDeskPanel> {
               child: TextField(
                 controller: _ticketsCtrl,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: strings.t('tickets_count')),
+                decoration: InputDecoration(
+                  labelText: strings.t('tickets_count'),
+                ),
               ),
             ),
             const SizedBox(width: 8),

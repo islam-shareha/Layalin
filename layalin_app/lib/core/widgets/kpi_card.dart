@@ -73,10 +73,7 @@ class KpiCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trailing != null) ...[
-                const SizedBox(width: 8),
-                trailing!,
-              ],
+              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
             ],
           ),
           const SizedBox(height: 12),
@@ -95,9 +92,7 @@ class KpiCard extends StatelessWidget {
               subtitle!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: textTheme.bodySmall?.copyWith(
-                color: colors.inkMuted,
-              ),
+              style: textTheme.bodySmall?.copyWith(color: colors.inkMuted),
             ),
           ],
         ],

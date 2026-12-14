@@ -85,10 +85,7 @@ class _StaffReportsPanelState extends ConsumerState<StaffReportsPanel> {
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
             ),
-            IconButton(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh),
-            ),
+            IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
           ],
         ),
         const SizedBox(height: 16),

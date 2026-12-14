@@ -232,9 +232,7 @@ class ManagerRepository {
   Future<List<ManagedCustomerAccount>> getCustomers({String query = ''}) async {
     final res = await _api.getJson(
       '/api/manager/customers',
-      query: <String, dynamic>{
-        if (query.trim().isNotEmpty) 'q': query.trim(),
-      },
+      query: <String, dynamic>{if (query.trim().isNotEmpty) 'q': query.trim()},
     );
     final raw = res['customers'];
     if (raw is! List) return const [];
@@ -381,9 +379,7 @@ class ManagerRepository {
     if (raw is! List) return const [];
     return raw
         .whereType<Map>()
-        .map(
-          (e) => ReviewModerationItem.fromJson(Map<String, dynamic>.from(e)),
-        )
+        .map((e) => ReviewModerationItem.fromJson(Map<String, dynamic>.from(e)))
         .toList(growable: false);
   }
 
@@ -406,9 +402,7 @@ class ManagerRepository {
     if (raw is! List) return const [];
     return raw
         .whereType<Map>()
-        .map(
-          (e) => ManagerWaitlistEntry.fromJson(Map<String, dynamic>.from(e)),
-        )
+        .map((e) => ManagerWaitlistEntry.fromJson(Map<String, dynamic>.from(e)))
         .toList(growable: false);
   }
 

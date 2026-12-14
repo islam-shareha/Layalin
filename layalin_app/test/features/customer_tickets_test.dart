@@ -99,80 +99,70 @@ void main() {
     );
   }
 
-  test(
-    'Ticket order validation enforces InstaPay screenshot when method is instapay and allows Paymob redirectUrl handling',
-    () async {
-      final postedPayloads = <Map<String, dynamic>>[];
-      final adapter = _FakeHttpClientAdapter((options, _, _) async {
-        if (options.path == '/api/tickets' && options.method == 'POST') {
-          final body = Map<String, dynamic>.from(options.data as Map);
-          postedPayloads.add(body);
-          return _jsonResponse(201, {
-            'booking': {
-              'id': 88,
-              'booking_code': 'TKT-9988AA',
-              'party_title': 'Nile Summer Night',
-              'requested_date': '2026-12-31',
-              'ticket_count': body['tickets'],
-              'total_price': 600,
-              'payment_method': body['method'],
-              'payment_status': 'pending',
-              'status': 'pending_manager',
-            },
-            'payment': {
-              'mode': body['method'] == 'paymob' ? 'live' : 'manual',
-              'status': 'pending',
-              'providerRef': 'ORD-4455',
-              'redirectUrl': body['method'] == 'paymob'
-                  ? 'https://accept.paymob.com/api/acceptance/iframes/123?payment_token=tok'
-                  : null,
-              'instructions': 'Transfer to InstaPay',
-            },
-            'settings': {
-              'instapayNumber': '01001112233',
-              'fawryCode': '12345',
-            },
-          });
-        }
-        return _jsonResponse(404, {'error': 'Not found'});
-      });
+  test('Ticket order validation enforces InstaPay screenshot when method is instapay and allows Paymob redirectUrl handling', () async {
+    final postedPayloads = <Map<String, dynamic>>[];
+    final adapter = _FakeHttpClientAdapter((options, _, _) async {
+      if (options.path == '/api/tickets' && options.method == 'POST') {
+        final body = Map<String, dynamic>.from(options.data as Map);
+        postedPayloads.add(body);
+        return _jsonResponse(201, {
+          'booking': {
+            'id': 88,
+            'booking_code': 'TKT-9988AA',
+            'party_title': 'Nile Summer Night',
+            'requested_date': '2026-12-31',
+            'ticket_count': body['tickets'],
+            'total_price': 600,
+            'payment_method': body['method'],
+            'payment_status': 'pending',
+            'status': 'pending_manager',
+          },
+          'payment': {
+            'mode': body['method'] == 'paymob' ? 'live' : 'manual',
+            'status': 'pending',
+            'providerRef': 'ORD-4455',
+            'redirectUrl': body['method'] == 'paymob'
+                ? 'https://accept.paymob.com/api/acceptance/iframes/123?payment_token=tok'
+                : null,
+            'instructions': 'Transfer to InstaPay',
+          },
+          'settings': {'instapayNumber': '01001112233', 'fawryCode': '12345'},
+        });
+      }
+      return _jsonResponse(404, {'error': 'Not found'});
+    });
 
-      final container = await createContainer(adapter);
-      addTearDown(container.dispose);
+    final container = await createContainer(adapter);
+    addTearDown(container.dispose);
 
-      final repo = container.read(customerRepositoryProvider);
+    final repo = container.read(customerRepositoryProvider);
 
-      // Missing screenshot when method is instapay throws FormatException before HTTP call.
-      await expectLater(
-        () => repo.purchaseTickets(
-          const TicketPurchasePayload(
-            eventId: 5,
-            tickets: 2,
-            method: 'instapay',
-            transferImage: '',
-          ),
-        ),
-        throwsFormatException,
-      );
-      expect(postedPayloads, isEmpty);
-
-      // Paymob ticket checkout sends payload cleanly and returns redirectUrl.
-      final paymobResult = await repo.purchaseTickets(
+    // Missing screenshot when method is instapay throws FormatException before HTTP call.
+    await expectLater(
+      () => repo.purchaseTickets(
         const TicketPurchasePayload(
           eventId: 5,
           tickets: 2,
-          method: 'paymob',
+          method: 'instapay',
+          transferImage: '',
         ),
-      );
-      expect(paymobResult.booking.bookingCode, equals('TKT-9988AA'));
-      expect(
-        paymobResult.payment.redirectUrl,
-        startsWith('https://accept.paymob.com/'),
-      );
-      expect(postedPayloads.single['method'], equals('paymob'));
-      expect(postedPayloads.single['tickets'], equals(2));
-    },
-  );
+      ),
+      throwsFormatException,
+    );
+    expect(postedPayloads, isEmpty);
+
+    // Paymob ticket checkout sends payload cleanly and returns redirectUrl.
+    final paymobResult = await repo.purchaseTickets(
+      const TicketPurchasePayload(eventId: 5, tickets: 2, method: 'paymob'),
+    );
+    expect(paymobResult.booking.bookingCode, equals('TKT-9988AA'));
+    expect(
+      paymobResult.payment.redirectUrl,
+      startsWith('https://accept.paymob.com/'),
+    );
+    expect(postedPayloads.single['method'], equals('paymob'));
+    expect(postedPayloads.single['tickets'], equals(2));
+  });
 
   test(
     'Referral validation & redeemPoints apply only to ticket checkout payload',
@@ -314,7 +304,11 @@ void main() {
                 },
               ],
               'settings': {'instapayNumber': '01001112233', 'fawryCode': '555'},
-              'payableMethods': {'instapay': true, 'fawry': true, 'paymob': true},
+              'payableMethods': {
+                'instapay': true,
+                'fawry': true,
+                'paymob': true,
+              },
             });
           case '/api/party-offers':
             return _jsonResponse(200, {'offers': []});
@@ -394,7 +388,10 @@ void main() {
             });
           case '/api/bookings/401/cancel':
             cancelled = true;
-            return _jsonResponse(200, {'bookingId': 401, 'status': 'cancelled'});
+            return _jsonResponse(200, {
+              'bookingId': 401,
+              'status': 'cancelled',
+            });
           case '/api/notifications':
             return _jsonResponse(200, {
               'notifications': [
@@ -470,7 +467,9 @@ void main() {
       expect(find.text('Booking Confirmed'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('cancel_booking_401')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('confirm_cancel_booking_button')));
+      await tester.tap(
+        find.byKey(const ValueKey('confirm_cancel_booking_button')),
+      );
       await tester.pumpAndSettle();
       expect(cancelled, isTrue);
 

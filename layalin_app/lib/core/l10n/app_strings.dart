@@ -20,11 +20,11 @@ class AppStrings {
 
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    _LayalinWidgetsLocalizationsDelegate(),
-    _LayalinMaterialLocalizationsDelegate(),
-    _LayalinCupertinoLocalizationsDelegate(),
-  ];
+        delegate,
+        _LayalinWidgetsLocalizationsDelegate(),
+        _LayalinMaterialLocalizationsDelegate(),
+        _LayalinCupertinoLocalizationsDelegate(),
+      ];
 
   /// Returns `true` when the active locale is Arabic.
   bool get isArabic => locale.languageCode == 'ar';
@@ -54,8 +54,8 @@ class AppStrings {
     return text;
   }
 
-  static const Map<String, ({String ar, String en})> _strings =
-      <String, ({String ar, String en})>{
+  static const Map<String, ({String ar, String en})>
+  _strings = <String, ({String ar, String en})>{
     // Brand & navigation
     'app_name': (ar: 'ليالين | Layalin', en: 'Layalin'),
     'home_title': (
@@ -206,10 +206,7 @@ class AppStrings {
       ar: 'يرجى إدخال رابط http أو https صالح بدون مسافات.',
       en: 'Enter a valid http or https URL without spaces.',
     ),
-    'server_url_saved': (
-      ar: 'تم حفظ رابط السيرفر.',
-      en: 'Server URL saved.',
-    ),
+    'server_url_saved': (ar: 'تم حفظ رابط السيرفر.', en: 'Server URL saved.'),
     'reset_default': (ar: 'الوضع الافتراضي', en: 'Reset Default'),
 
     // Auth screens & dialogs
@@ -221,14 +218,8 @@ class AppStrings {
       ar: 'أدخل اسم المستخدم أو البريد الإلكتروني أو رقم الموبايل.',
       en: 'Enter your username, email, or mobile number.',
     ),
-    'password_required': (
-      ar: 'أدخل كلمة السر.',
-      en: 'Enter your password.',
-    ),
-    'no_account_prompt': (
-      ar: 'ليس لديك حساب؟',
-      en: "Don't have an account?",
-    ),
+    'password_required': (ar: 'أدخل كلمة السر.', en: 'Enter your password.'),
+    'no_account_prompt': (ar: 'ليس لديك حساب؟', en: "Don't have an account?"),
     'already_have_account': (
       ar: 'لديك حساب بالفعل؟',
       en: 'Already have an account?',
@@ -242,7 +233,10 @@ class AppStrings {
       en: 'Enter the 6-digit code and your new password.',
     ),
     'send_reset_code': (ar: 'إرسال رمز التحقق', en: 'Send Verification Code'),
-    'verification_code': (ar: 'رمز التحقق (6 أرقام)', en: 'Verification Code (6 digits)'),
+    'verification_code': (
+      ar: 'رمز التحقق (6 أرقام)',
+      en: 'Verification Code (6 digits)',
+    ),
     'verification_code_hint': (ar: '000000', en: '000000'),
     'invalid_verification_code': (
       ar: 'أدخل رمز التحقق المكون من 6 أرقام.',
@@ -288,7 +282,10 @@ class AppStrings {
       ar: 'تم إيقاف جميع أقسام بوابة الموظفين مؤقتاً بقرار الإدارة. تواصل مع المدير أو حدّث الصفحة.',
       en: 'All staff portal sections are temporarily disabled by management. Contact your manager or refresh.',
     ),
-    'active_panel': (ar: 'القسم الحالي: {panel}', en: 'Active section: {panel}'),
+    'active_panel': (
+      ar: 'القسم الحالي: {panel}',
+      en: 'Active section: {panel}',
+    ),
     'role_customer': (ar: 'عميل', en: 'Customer'),
     'role_staff': (ar: 'موظف', en: 'Staff'),
     'role_manager': (ar: 'مدير', en: 'Manager'),
@@ -339,7 +336,10 @@ class AppStrings {
     'discover': (ar: 'اكتشف', en: 'Discover'),
     'book_party': (ar: 'احجز حفلتك', en: 'Book Party'),
     'events_packages': (ar: 'الباقات والفعاليات', en: 'Packages & Events'),
-    'search_events': (ar: 'ابحث عن باقة أو قاعة...', en: 'Search packages or venues...'),
+    'search_events': (
+      ar: 'ابحث عن باقة أو قاعة...',
+      en: 'Search packages or venues...',
+    ),
     'category_all': (ar: 'الكل', en: 'All'),
     'category_wedding': (ar: 'زفاف', en: 'Wedding'),
     'category_graduation': (ar: 'تخرج', en: 'Graduation'),
@@ -349,7 +349,10 @@ class AppStrings {
     'gallery_section': (ar: 'معرض القاعات واللحظات', en: 'Venue Gallery'),
     'party_offers_section': (ar: 'عروض الحفلات والتذاكر', en: 'Party Offers'),
     'book_this_package': (ar: 'احجز هذه الباقة', en: 'Book Package'),
-    'capacity_guests': (ar: 'السعة: {count} فرد', en: 'Capacity: {count} guests'),
+    'capacity_guests': (
+      ar: 'السعة: {count} فرد',
+      en: 'Capacity: {count} guests',
+    ),
     'chairs_included': (ar: '{count} كرسي', en: '{count} chairs'),
     'remaining_tickets': (ar: 'متبقي: {count}', en: 'Left: {count}'),
     'package_booking': (ar: 'باقة جاهزة', en: 'Ready Package'),
@@ -361,16 +364,37 @@ class AppStrings {
     'meal_option': (ar: 'الوجبات', en: 'Meals'),
     'extra_equipment': (ar: 'تجهيزات ومعدات إضافية', en: 'Extra Equipment'),
     'party_title': (ar: 'عنوان الحفلة / المناسبة', en: 'Party / Event Title'),
-    'party_title_required': (ar: 'يرجى إدخال عنوان الحفلة.', en: 'Party title is required.'),
-    'requested_date': (ar: 'تاريخ المناسبة (YYYY-MM-DD)', en: 'Event Date (YYYY-MM-DD)'),
-    'date_required': (ar: 'يرجى اختيار التاريخ.', en: 'Event date is required.'),
+    'party_title_required': (
+      ar: 'يرجى إدخال عنوان الحفلة.',
+      en: 'Party title is required.',
+    ),
+    'requested_date': (
+      ar: 'تاريخ المناسبة (YYYY-MM-DD)',
+      en: 'Event Date (YYYY-MM-DD)',
+    ),
+    'date_required': (
+      ar: 'يرجى اختيار التاريخ.',
+      en: 'Event date is required.',
+    ),
     'time_slot': (ar: 'الفترة / الموعد', en: 'Time Slot'),
     'guest_count': (ar: 'عدد المدعوين', en: 'Guest Count'),
-    'invalid_guest_count': (ar: 'أدخل عدد مدعوين أكبر من 0.', en: 'Enter valid guest count > 0.'),
+    'invalid_guest_count': (
+      ar: 'أدخل عدد مدعوين أكبر من 0.',
+      en: 'Enter valid guest count > 0.',
+    ),
     'check_availability': (ar: 'فحص التوافر', en: 'Check Availability'),
-    'venue_available': (ar: 'القاعة متاحة في هذا التاريخ.', en: 'Venue is available on this date.'),
-    'venue_busy_dates': (ar: 'تواريخ محجوزة هذا الشهر:', en: 'Booked dates this month:'),
-    'venue_conflict_warning': (ar: 'تنبيه: هذا التاريخ محجوز بالفعل لهذه القاعة.', en: 'Warning: this date is already booked for this venue.'),
+    'venue_available': (
+      ar: 'القاعة متاحة في هذا التاريخ.',
+      en: 'Venue is available on this date.',
+    ),
+    'venue_busy_dates': (
+      ar: 'تواريخ محجوزة هذا الشهر:',
+      en: 'Booked dates this month:',
+    ),
+    'venue_conflict_warning': (
+      ar: 'تنبيه: هذا التاريخ محجوز بالفعل لهذه القاعة.',
+      en: 'Warning: this date is already booked for this venue.',
+    ),
     'wants_chairs': (ar: 'إضافة كراسي', en: 'Add Chairs'),
     'chair_style': (ar: 'نوع الكراسي', en: 'Chair Style'),
     'chairs_count': (ar: 'عدد الكراسي', en: 'Chairs Count'),
@@ -378,19 +402,28 @@ class AppStrings {
     'sound_count': (ar: 'عدد وحدات الساوند', en: 'Sound Units'),
     'wants_photography': (ar: 'إضافة خدمة التصوير', en: 'Add Photography'),
     'apply_promo': (ar: 'تطبيق', en: 'Apply'),
-    'promo_applied': (ar: 'تم تطبيق الخصم: -{amount} ج.م', en: 'Discount applied: -{amount} EGP'),
+    'promo_applied': (
+      ar: 'تم تطبيق الخصم: -{amount} ج.م',
+      en: 'Discount applied: -{amount} EGP',
+    ),
     'payment_mode': (ar: 'طريقة السداد المتفق عليها', en: 'Payment Mode'),
     'payment_full': (ar: 'السداد الكامل (100%)', en: 'Full Payment (100%)'),
     'payment_deposit': (ar: 'دفع عربون (30%)', en: 'Deposit (30%)'),
     'customer_notes': (ar: 'ملاحظات إضافية', en: 'Additional Notes'),
     'estimated_total': (ar: 'الإجمالي التقديري', en: 'Estimated Total'),
     'after_discount': (ar: 'بعد الخصم', en: 'After Discount'),
-    'cancellation_policy': (ar: 'سياسة الإلغاء والاسترداد', en: 'Cancellation & Refund Policy'),
+    'cancellation_policy': (
+      ar: 'سياسة الإلغاء والاسترداد',
+      en: 'Cancellation & Refund Policy',
+    ),
     'cancellation_policy_summary': (
       ar: 'استرداد {refund}% قبل الموعد بـ {hours} ساعة على الأقل، و{late}% بعد ذلك.',
       en: '{refund}% refund at least {hours}h before the event, {late}% afterwards.',
     ),
-    'download_draft_pdf': (ar: 'تحميل مسودة الطلب PDF', en: 'Download Draft PDF'),
+    'download_draft_pdf': (
+      ar: 'تحميل مسودة الطلب PDF',
+      en: 'Download Draft PDF',
+    ),
     'submit_booking': (ar: 'إرسال طلب الحجز', en: 'Submit Booking Request'),
     'booking_submitted': (
       ar: 'تم إرسال طلب الحجز بنجاح ({code}).',
@@ -403,16 +436,28 @@ class AppStrings {
     'tickets_tab': (ar: 'التذاكر', en: 'Tickets'),
     'my_bookings_tab': (ar: 'حجوزاتي', en: 'My Bookings'),
     'reviews_tab': (ar: 'التقييمات', en: 'Reviews'),
-    'loyalty_card_title': (ar: 'نقاط الولاء وكود الدعوة', en: 'Loyalty & Referral'),
+    'loyalty_card_title': (
+      ar: 'نقاط الولاء وكود الدعوة',
+      en: 'Loyalty & Referral',
+    ),
     'loyalty_points_balance': (ar: '{points} نقطة', en: '{points} pts'),
     'your_referral_code': (ar: 'كود دعوتك:', en: 'Your referral code:'),
-    'referral_code_input': (ar: 'كود دعوة صديق (اختياري)', en: 'Friend referral code (optional)'),
+    'referral_code_input': (
+      ar: 'كود دعوة صديق (اختياري)',
+      en: 'Friend referral code (optional)',
+    ),
     'redeem_points': (ar: 'استبدال نقاط الولاء', en: 'Redeem Loyalty Points'),
-    'upcoming_ticket_events': (ar: 'حفلات بتذاكر متاحة', en: 'Upcoming Ticketed Events'),
+    'upcoming_ticket_events': (
+      ar: 'حفلات بتذاكر متاحة',
+      en: 'Upcoming Ticketed Events',
+    ),
     'buy_tickets': (ar: 'شراء تذاكر', en: 'Buy Tickets'),
     'join_waitlist': (ar: 'انضم لقائمة الانتظار', en: 'Join Waitlist'),
     'leave_waitlist': (ar: 'مغادرة الانتظار', en: 'Leave Waitlist'),
-    'waitlist_joined': (ar: 'تمت إضافتك لقائمة الانتظار.', en: 'Added to waitlist.'),
+    'waitlist_joined': (
+      ar: 'تمت إضافتك لقائمة الانتظار.',
+      en: 'Added to waitlist.',
+    ),
     'my_waitlist': (ar: 'قائمة الانتظار', en: 'Waitlist'),
     'sold_out': (ar: 'نفدت التذاكر', en: 'Sold Out'),
     'payment_method': (ar: 'وسيلة الدفع', en: 'Payment Method'),
@@ -423,12 +468,24 @@ class AppStrings {
       ar: 'يرجى إرفاق صورة تحويل انستا باي.',
       en: 'InstaPay transfer screenshot is required.',
     ),
-    'checkout_title': (ar: 'الدفع الإلكتروني - Paymob', en: 'Online Checkout - Paymob'),
-    'open_in_browser': (ar: 'فتح صفحة الدفع في المتصفح', en: 'Open Payment in Browser'),
-    'verify_payment_status': (ar: 'تحديث حالة الدفع', en: 'Refresh Payment Status'),
+    'checkout_title': (
+      ar: 'الدفع الإلكتروني - Paymob',
+      en: 'Online Checkout - Paymob',
+    ),
+    'open_in_browser': (
+      ar: 'فتح صفحة الدفع في المتصفح',
+      en: 'Open Payment in Browser',
+    ),
+    'verify_payment_status': (
+      ar: 'تحديث حالة الدفع',
+      en: 'Refresh Payment Status',
+    ),
     'my_tickets': (ar: 'تذاكري وتصاريح الدخول', en: 'My Tickets & Passes'),
     'cancel_booking': (ar: 'إلغاء الحجز', en: 'Cancel Booking'),
-    'confirm_cancel_title': (ar: 'تأكيد إلغاء الحجز', en: 'Confirm Cancellation'),
+    'confirm_cancel_title': (
+      ar: 'تأكيد إلغاء الحجز',
+      en: 'Confirm Cancellation',
+    ),
     'confirm_cancel_body': (
       ar: 'هل تريد إلغاء الحجز وتطبيق سياسة الاسترداد الحالية؟',
       en: 'Cancel this booking under the current refund policy?',
@@ -437,10 +494,19 @@ class AppStrings {
     'pass_pdf': (ar: 'تصريح الدخول PDF', en: 'Pass PDF'),
     'mark_all_read': (ar: 'تحديد الكل كمقروء', en: 'Mark All Read'),
     'write_review': (ar: 'أضف تقييمك', en: 'Write a Review'),
-    'review_comment': (ar: 'تعليقك (4 - 600 حرف)', en: 'Your review (4 - 600 chars)'),
-    'review_party_type': (ar: 'نوع المناسبة (اختياري)', en: 'Event type (optional)'),
+    'review_comment': (
+      ar: 'تعليقك (4 - 600 حرف)',
+      en: 'Your review (4 - 600 chars)',
+    ),
+    'review_party_type': (
+      ar: 'نوع المناسبة (اختياري)',
+      en: 'Event type (optional)',
+    ),
     'submit_review': (ar: 'إرسال التقييم', en: 'Submit Review'),
-    'average_rating': (ar: 'متوسط التقييم: {rating} ({count})', en: 'Average: {rating} ({count})'),
+    'average_rating': (
+      ar: 'متوسط التقييم: {rating} ({count})',
+      en: 'Average: {rating} ({count})',
+    ),
 
     // Staff portal core & operations (Tasks 7-8)
     'staff_bookings': (ar: 'الحجوزات', en: 'Bookings'),
@@ -454,7 +520,10 @@ class AppStrings {
     'staff_tickets': (ar: 'مكتب التذاكر', en: 'Tickets Desk'),
     'approve': (ar: 'موافقة', en: 'Approve'),
     'reject': (ar: 'رفض', en: 'Reject'),
-    'rejection_reason': (ar: 'سبب الرفض (مطلوب)', en: 'Rejection reason (required)'),
+    'rejection_reason': (
+      ar: 'سبب الرفض (مطلوب)',
+      en: 'Rejection reason (required)',
+    ),
     'issue_passes': (ar: 'إصدار تصاريح QR', en: 'Issue QR Passes'),
     'guest_names_hint': (
       ar: 'أسماء المدعوين (اسم في كل سطر)',
@@ -465,7 +534,10 @@ class AppStrings {
       en: 'Enter or scan QR token (Camera / USB)',
     ),
     'verify_qr': (ar: 'تحقق من التذكرة', en: 'Verify Pass'),
-    'toggle_camera_scanner': (ar: 'تشغيل/إيقاف الكاميرا', en: 'Toggle Camera Scanner'),
+    'toggle_camera_scanner': (
+      ar: 'تشغيل/إيقاف الكاميرا',
+      en: 'Toggle Camera Scanner',
+    ),
     'new_party_offer': (ar: 'إضافة عرض حفلة', en: 'New Party Offer'),
     'venue_name': (ar: 'اسم القاعة / المكان', en: 'Venue Name'),
     'ticket_price': (ar: 'سعر التذكرة', en: 'Ticket Price'),
@@ -474,7 +546,10 @@ class AppStrings {
     'email_subject': (ar: 'عنوان الرسالة', en: 'Subject'),
     'email_body': (ar: 'نص الرسالة', en: 'Message Body'),
     'send_email': (ar: 'إرسال البريد', en: 'Send Email'),
-    'email_sent_ok': (ar: 'تم إرسال الرسالة بنجاح.', en: 'Email sent successfully.'),
+    'email_sent_ok': (
+      ar: 'تم إرسال الرسالة بنجاح.',
+      en: 'Email sent successfully.',
+    ),
     'sent_history': (ar: 'سجل الرسائل المرسلة', en: 'Sent History'),
 
     // Staff CRM, Royal Gate, Tickets Desk & Reports (Task 8)
@@ -486,12 +561,24 @@ class AppStrings {
     'calculate_quote': (ar: 'حساب عرض السعر', en: 'Calculate Quote'),
     'confirm_quote_order': (ar: 'تأكيد وحفظ العرض', en: 'Confirm Quote Order'),
     'quote_pdf': (ar: 'طباعة عرض السعر PDF', en: 'Quote PDF'),
-    'rg_quote_orders_title': (ar: 'سجل عروض رويال جيت', en: 'Royal Gate Quote Orders'),
+    'rg_quote_orders_title': (
+      ar: 'سجل عروض رويال جيت',
+      en: 'Royal Gate Quote Orders',
+    ),
     'rg_site_bookings': (ar: 'حجوزات الموقع', en: 'Site Bookings'),
-    'collect_ticket_payment': (ar: 'تحصيل تذاكر (مكتب)', en: 'Collect Desk Tickets'),
-    'pending_ticket_confirmations': (ar: 'تذاكر بانتظار التأكيد', en: 'Pending Confirmations'),
+    'collect_ticket_payment': (
+      ar: 'تحصيل تذاكر (مكتب)',
+      en: 'Collect Desk Tickets',
+    ),
+    'pending_ticket_confirmations': (
+      ar: 'تذاكر بانتظار التأكيد',
+      en: 'Pending Confirmations',
+    ),
     'confirm_payment': (ar: 'تأكيد الدفع', en: 'Confirm Payment'),
-    'payment_reference': (ar: 'رقم المرجع البنكي / التحويل', en: 'Bank / Transfer Reference'),
+    'payment_reference': (
+      ar: 'رقم المرجع البنكي / التحويل',
+      en: 'Bank / Transfer Reference',
+    ),
     'method_cash': (ar: 'نقدي (كاش)', en: 'Cash'),
     'my_sales': (ar: 'مبيعاتي الشهرية', en: 'My Monthly Sales'),
     'collected_amount': (ar: 'المحصل', en: 'Collected'),
@@ -503,9 +590,18 @@ class AppStrings {
     // Manager portal (Task 9)
     'manager_bookings': (ar: 'إدارة الحجوزات', en: 'Bookings Control'),
     'manager_prices_venues': (ar: 'الأسعار والقاعات', en: 'Prices & Venues'),
-    'manager_staff_customers': (ar: 'الموظفين والعملاء', en: 'Staff & Customers'),
-    'manager_content': (ar: 'المعرض والخصومات والتقييمات', en: 'Gallery, Promos & Reviews'),
-    'manager_reports': (ar: 'تقارير المبيعات والتذاكر', en: 'Sales & Tickets Admin'),
+    'manager_staff_customers': (
+      ar: 'الموظفين والعملاء',
+      en: 'Staff & Customers',
+    ),
+    'manager_content': (
+      ar: 'المعرض والخصومات والتقييمات',
+      en: 'Gallery, Promos & Reviews',
+    ),
+    'manager_reports': (
+      ar: 'تقارير المبيعات والتذاكر',
+      en: 'Sales & Tickets Admin',
+    ),
     'manager_account_visibility': (
       ar: 'الحساب والسجل والصلاحيات',
       en: 'Account, Audit & Visibility',
@@ -513,8 +609,14 @@ class AppStrings {
     'assign_staff': (ar: 'تعيين موظف', en: 'Assign Staff'),
     'record_payment': (ar: 'تسجيل دفعة مالية', en: 'Record Payment'),
     'allow_conflict': (ar: 'السماح بتعارض التاريخ', en: 'Allow Date Conflict'),
-    'create_manual_booking': (ar: 'إضافة حجز مباشر', en: 'Create Manual Booking'),
-    'price_settings_title': (ar: 'إعدادات أسعار الكراسي', en: 'Chair Price Settings'),
+    'create_manual_booking': (
+      ar: 'إضافة حجز مباشر',
+      en: 'Create Manual Booking',
+    ),
+    'price_settings_title': (
+      ar: 'إعدادات أسعار الكراسي',
+      en: 'Chair Price Settings',
+    ),
     'add_venue': (ar: 'إضافة قاعة', en: 'Add Venue'),
     'add_staff': (ar: 'إضافة موظف', en: 'Add Staff'),
     'reset_staff_password': (ar: 'تغيير كلمة السر', en: 'Reset Password'),
@@ -579,8 +681,9 @@ class _LayalinWidgetsLocalizationsDelegate
       );
 
   @override
-  bool shouldReload(covariant LocalizationsDelegate<WidgetsLocalizations> old) =>
-      false;
+  bool shouldReload(
+    covariant LocalizationsDelegate<WidgetsLocalizations> old,
+  ) => false;
 }
 
 class _LayalinMaterialLocalizationsDelegate
@@ -598,8 +701,7 @@ class _LayalinMaterialLocalizationsDelegate
   @override
   bool shouldReload(
     covariant LocalizationsDelegate<MaterialLocalizations> old,
-  ) =>
-      false;
+  ) => false;
 }
 
 class _LayalinCupertinoLocalizationsDelegate
@@ -617,6 +719,5 @@ class _LayalinCupertinoLocalizationsDelegate
   @override
   bool shouldReload(
     covariant LocalizationsDelegate<CupertinoLocalizations> old,
-  ) =>
-      false;
+  ) => false;
 }

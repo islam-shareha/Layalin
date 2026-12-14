@@ -13,7 +13,7 @@ class ServerConfig {
 
   /// Creates a [ServerConfig] backed by [SharedPreferences].
   ServerConfig(this._prefs, {bool? isAndroid})
-      : _isAndroid = isAndroid ?? (!kIsWeb && Platform.isAndroid);
+    : _isAndroid = isAndroid ?? (!kIsWeb && Platform.isAndroid);
 
   /// Returns the default backend URL for this [ServerConfig]'s platform.
   String get platformDefaultBaseUrl => defaultBaseUrl(isAndroid: _isAndroid);

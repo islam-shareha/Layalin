@@ -9,9 +9,7 @@ class Validators {
   static const int minPasswordLength = 8;
 
   static final RegExp _mobileLocalPattern = RegExp(r'^01[0125]\d{8}$');
-  static final RegExp _stripPhoneChars = RegExp(
-    r'[\s\-().\u00a0\u200f\u200e]',
-  );
+  static final RegExp _stripPhoneChars = RegExp(r'[\s\-().\u00a0\u200f\u200e]');
   static final RegExp _nonDigitPattern = RegExp(r'\D');
   static final RegExp _emailLocalPattern = RegExp(
     r"^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+$",
@@ -47,9 +45,7 @@ class Validators {
     final local = email.substring(0, at);
     final domain = email.substring(at + 1);
     if (local.isEmpty || local.length > 64) return false;
-    if (local.startsWith('.') ||
-        local.endsWith('.') ||
-        local.contains('..')) {
+    if (local.startsWith('.') || local.endsWith('.') || local.contains('..')) {
       return false;
     }
     if (!_emailLocalPattern.hasMatch(local)) return false;

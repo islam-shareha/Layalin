@@ -58,8 +58,22 @@ ResponseBody _jsonResponse(int statusCode, Object body) {
 }
 
 final Uint8List _validPng = Uint8List.fromList(<int>[
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
 ]);
 
 void main() {
@@ -86,11 +100,7 @@ void main() {
     );
   }
 
-  Widget wrapWithApp(
-    ProviderContainer container,
-    Widget child, {
-    Size? size,
-  }) {
+  Widget wrapWithApp(ProviderContainer container, Widget child, {Size? size}) {
     return UncontrolledProviderScope(
       container: container,
       child: Consumer(
@@ -109,11 +119,7 @@ void main() {
           if (size == null) return app;
           return MediaQuery(
             data: MediaQueryData(size: size),
-            child: SizedBox(
-              width: size.width,
-              height: size.height,
-              child: app,
-            ),
+            child: SizedBox(width: size.width, height: size.height, child: app),
           );
         },
       ),
@@ -154,7 +160,8 @@ void main() {
     AppUser? user,
     List<String>? recordedCalls,
   }) {
-    final activeUser = user ??
+    final activeUser =
+        user ??
         const AppUser(
           id: 7,
           username: 'staff_user',
@@ -171,7 +178,9 @@ void main() {
       if (options.path == '/api/me/avatar' && options.method == 'PUT') {
         return _jsonResponse(200, {
           'user': activeUser
-              .copyWith(avatarUrl: 'data:image/png;base64,${base64Encode(_validPng)}')
+              .copyWith(
+                avatarUrl: 'data:image/png;base64,${base64Encode(_validPng)}',
+              )
               .toJson(),
         });
       }
@@ -248,11 +257,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(Drawer), findsOneWidget);
       expect(
-        find.descendant(of: find.byType(Drawer), matching: find.text('Reports')),
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Reports'),
+        ),
         findsOneWidget,
       );
       await tester.tap(
-        find.descendant(of: find.byType(Drawer), matching: find.text('Reports')),
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Reports'),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Body:reports'), findsOneWidget);
@@ -270,8 +285,9 @@ void main() {
       // Toggle collapsible rail expansion.
       await tester.tap(find.byKey(const ValueKey('shell_rail_toggle')));
       await tester.pumpAndSettle();
-      final expandedRail =
-          tester.widget<NavigationRail>(find.byType(NavigationRail));
+      final expandedRail = tester.widget<NavigationRail>(
+        find.byType(NavigationRail),
+      );
       expect(expandedRail.extended, isTrue);
     },
   );
@@ -486,11 +502,13 @@ void main() {
       await tester.ensureVisible(find.byType(PdfDownloadButton));
       await tester.tap(find.byType(PdfDownloadButton));
       await tester.pump();
-      for (var i = 0;
-          i < 100 &&
-              (downloadedFile == null ||
-                  find.byType(CircularProgressIndicator).evaluate().isNotEmpty);
-          i++) {
+      for (
+        var i = 0;
+        i < 100 &&
+            (downloadedFile == null ||
+                find.byType(CircularProgressIndicator).evaluate().isNotEmpty);
+        i++
+      ) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
@@ -554,8 +572,9 @@ void main() {
       );
       expect(topBarAvatarFinder, findsOneWidget);
 
-      final initialProvider =
-          tester.widget<CircleAvatar>(topBarAvatarFinder).backgroundImage;
+      final initialProvider = tester
+          .widget<CircleAvatar>(topBarAvatarFinder)
+          .backgroundImage;
       expect(initialProvider, isA<MemoryImage>());
 
       // Trigger rebuilds via destination change, rail toggle, theme, and locale.

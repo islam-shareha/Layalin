@@ -256,104 +256,113 @@ void main() {
     expect(calls, contains('POST /api/staff/bookings/5/passes'));
   });
 
-  testWidgets(
-    'Reusable panels support manager delete gating and email send',
-    (tester) async {
-      final calls = <String>[];
-      final adapter = _FakeHttpClientAdapter((options, _, _) async {
-        calls.add('${options.method} ${options.path}');
-        switch (options.path) {
-          case '/api/party-offers':
-            if (options.method == 'GET') {
-              return _jsonResponse(200, {
-                'offers': [
-                  {
-                    'id': 33,
-                    'venueName': 'Happy Dolphin',
-                    'eventDate': '2026-12-30',
-                    'eventTime': '20:00',
-                    'audience': 'mixed',
-                    'audienceAr': 'للأولاد والبنات',
-                    'audienceEn': 'Boys and girls',
-                    'ticketPrice': 250,
-                    'ticketLimit': 50,
-                    'sold': 10,
-                    'remaining': 40,
-                    'imageUrl': '',
-                    'isActive': true,
-                  },
-                ],
-              });
-            }
-            return _jsonResponse(201, {'offer': {'id': 34}});
-          case '/api/party-offers/33':
-            return _jsonResponse(200, {'deleted': true, 'id': 33});
-          case '/api/notifications':
+  testWidgets('Reusable panels support manager delete gating and email send', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final adapter = _FakeHttpClientAdapter((options, _, _) async {
+      calls.add('${options.method} ${options.path}');
+      switch (options.path) {
+        case '/api/party-offers':
+          if (options.method == 'GET') {
             return _jsonResponse(200, {
-              'notifications': [],
-              'unreadCount': 0,
-              'pagination': {'nextCursor': null, 'hasMore': false},
-            });
-          case '/api/emails/recipients':
-            return _jsonResponse(200, {
-              'recipients': [
+              'offers': [
                 {
-                  'id': 1,
-                  'full_name': 'Client User',
-                  'email': 'client@layalin.com',
-                  'role': 'customer',
+                  'id': 33,
+                  'venueName': 'Happy Dolphin',
+                  'eventDate': '2026-12-30',
+                  'eventTime': '20:00',
+                  'audience': 'mixed',
+                  'audienceAr': 'للأولاد والبنات',
+                  'audienceEn': 'Boys and girls',
+                  'ticketPrice': 250,
+                  'ticketLimit': 50,
+                  'sold': 10,
+                  'remaining': 40,
+                  'imageUrl': '',
+                  'isActive': true,
                 },
               ],
-              'history': [],
-              'smtpConfigured': true,
             });
-          case '/api/emails/send':
-            return _jsonResponse(201, {'email': {'id': 1}});
-          default:
-            return _jsonResponse(404, {'error': 'Not found'});
-        }
-      });
+          }
+          return _jsonResponse(201, {
+            'offer': {'id': 34},
+          });
+        case '/api/party-offers/33':
+          return _jsonResponse(200, {'deleted': true, 'id': 33});
+        case '/api/notifications':
+          return _jsonResponse(200, {
+            'notifications': [],
+            'unreadCount': 0,
+            'pagination': {'nextCursor': null, 'hasMore': false},
+          });
+        case '/api/emails/recipients':
+          return _jsonResponse(200, {
+            'recipients': [
+              {
+                'id': 1,
+                'full_name': 'Client User',
+                'email': 'client@layalin.com',
+                'role': 'customer',
+              },
+            ],
+            'history': [],
+            'smtpConfigured': true,
+          });
+        case '/api/emails/send':
+          return _jsonResponse(201, {
+            'email': {'id': 1},
+          });
+        default:
+          return _jsonResponse(404, {'error': 'Not found'});
+      }
+    });
 
-      final container = await createContainer(adapter);
-      addTearDown(container.dispose);
+    final container = await createContainer(adapter);
+    addTearDown(container.dispose);
 
-      // Staff PartyOffersPanel hides delete button; Manager PartyOffersPanel shows it.
-      await tester.pumpWidget(
-        wrapApp(container, const Scaffold(body: PartyOffersPanel(isManager: false))),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('delete_offer_33')), findsNothing);
+    // Staff PartyOffersPanel hides delete button; Manager PartyOffersPanel shows it.
+    await tester.pumpWidget(
+      wrapApp(
+        container,
+        const Scaffold(body: PartyOffersPanel(isManager: false)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('delete_offer_33')), findsNothing);
 
-      await tester.pumpWidget(
-        wrapApp(container, const Scaffold(body: PartyOffersPanel(isManager: true))),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('delete_offer_33')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('delete_offer_33')));
-      await tester.pumpAndSettle();
-      expect(calls, contains('DELETE /api/party-offers/33'));
+    await tester.pumpWidget(
+      wrapApp(
+        container,
+        const Scaffold(body: PartyOffersPanel(isManager: true)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('delete_offer_33')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('delete_offer_33')));
+    await tester.pumpAndSettle();
+    expect(calls, contains('DELETE /api/party-offers/33'));
 
-      // NotificationsEmailPanel sends email
-      await tester.pumpWidget(
-        wrapApp(container, const Scaffold(body: NotificationsEmailPanel())),
-      );
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('email_recipient_input')),
-        'client@layalin.com',
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('email_subject_input')),
-        'Reminder',
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('email_body_input')),
-        'Party starts at 8 PM',
-      );
-      await tester.ensureVisible(find.byKey(const ValueKey('email_send_button')));
-      await tester.tap(find.byKey(const ValueKey('email_send_button')));
-      await tester.pumpAndSettle();
-      expect(calls, contains('POST /api/emails/send'));
-    },
-  );
+    // NotificationsEmailPanel sends email
+    await tester.pumpWidget(
+      wrapApp(container, const Scaffold(body: NotificationsEmailPanel())),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('email_recipient_input')),
+      'client@layalin.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('email_subject_input')),
+      'Reminder',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('email_body_input')),
+      'Party starts at 8 PM',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('email_send_button')));
+    await tester.tap(find.byKey(const ValueKey('email_send_button')));
+    await tester.pumpAndSettle();
+    expect(calls, contains('POST /api/emails/send'));
+  });
 }

@@ -20,11 +20,7 @@ class EventsHomeTab extends ConsumerStatefulWidget {
   final ValueChanged<CustomerEvent>? onBookEvent;
   final ValueChanged<PartyOffer>? onSelectOffer;
 
-  const EventsHomeTab({
-    super.key,
-    this.onBookEvent,
-    this.onSelectOffer,
-  });
+  const EventsHomeTab({super.key, this.onBookEvent, this.onSelectOffer});
 
   @override
   ConsumerState<EventsHomeTab> createState() => _EventsHomeTabState();
@@ -95,10 +91,10 @@ class _EventsHomeTabState extends ConsumerState<EventsHomeTab> {
                 category: _selectedCategory,
               )
               .then((page) {
-            _events = page.events;
-            _pagination = page.pagination;
-            _loadedEvents = true;
-          }),
+                _events = page.events;
+                _pagination = page.pagination;
+                _loadedEvents = true;
+              }),
         );
       }
 
@@ -169,12 +165,16 @@ class _EventsHomeTabState extends ConsumerState<EventsHomeTab> {
   }
 
   Future<void> _loadMoreEvents() async {
-    if (_loadingMore || !_pagination.hasMore || _pagination.nextCursor == null) {
+    if (_loadingMore ||
+        !_pagination.hasMore ||
+        _pagination.nextCursor == null) {
       return;
     }
     setState(() => _loadingMore = true);
     try {
-      final page = await ref.read(customerRepositoryProvider).getEvents(
+      final page = await ref
+          .read(customerRepositoryProvider)
+          .getEvents(
             query: _searchController.text,
             category: _selectedCategory,
             cursor: _pagination.nextCursor,
@@ -202,25 +202,24 @@ class _EventsHomeTabState extends ConsumerState<EventsHomeTab> {
     final cleanBase = baseUrl.endsWith('/')
         ? baseUrl.substring(0, baseUrl.length - 1)
         : baseUrl;
-    return trimmed.startsWith('/') ? '$cleanBase$trimmed' : '$cleanBase/$trimmed';
+    return trimmed.startsWith('/')
+        ? '$cleanBase$trimmed'
+        : '$cleanBase/$trimmed';
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<PortalVisibility>>(
-      visibilityProvider,
-      (prev, next) {
-        final nextVis = next.value;
-        if (nextVis == null) return;
-        final needsFetch =
-            (nextVis.clientEnabled('gallery') && !_loadedGallery) ||
-                (nextVis.clientEnabled('party_offers') && !_loadedOffers) ||
-                (nextVis.clientEnabled('booking') && !_loadedEvents);
-        if (needsFetch) {
-          unawaited(_loadInitial());
-        }
-      },
-    );
+    ref.listen<AsyncValue<PortalVisibility>>(visibilityProvider, (prev, next) {
+      final nextVis = next.value;
+      if (nextVis == null) return;
+      final needsFetch =
+          (nextVis.clientEnabled('gallery') && !_loadedGallery) ||
+          (nextVis.clientEnabled('party_offers') && !_loadedOffers) ||
+          (nextVis.clientEnabled('booking') && !_loadedEvents);
+      if (needsFetch) {
+        unawaited(_loadInitial());
+      }
+    });
 
     final strings = AppStrings.of(context);
     final colors = Theme.of(context).extension<LayalinColors>()!;
@@ -230,10 +229,7 @@ class _EventsHomeTabState extends ConsumerState<EventsHomeTab> {
     final showGallery = visibility.clientEnabled('gallery');
     final showOffers = visibility.clientEnabled('party_offers');
 
-    if (_loading &&
-        _events.isEmpty &&
-        _gallery.isEmpty &&
-        _offers.isEmpty) {
+    if (_loading && _events.isEmpty && _gallery.isEmpty && _offers.isEmpty) {
       return const AsyncStateView<void>.loading();
     }
 
@@ -438,11 +434,7 @@ class _SectionHeader extends StatelessWidget {
   final String title;
   final IconData icon;
 
-  const _SectionHeader({
-    super.key,
-    required this.title,
-    required this.icon,
-  });
+  const _SectionHeader({super.key, required this.title, required this.icon});
 
   @override
   Widget build(BuildContext context) {
@@ -454,9 +446,7 @@ class _SectionHeader extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
+            style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
@@ -470,11 +460,7 @@ class _OfferCard extends StatelessWidget {
   final bool isArabic;
   final VoidCallback? onTap;
 
-  const _OfferCard({
-    required this.offer,
-    required this.isArabic,
-    this.onTap,
-  });
+  const _OfferCard({required this.offer, required this.isArabic, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -500,9 +486,7 @@ class _OfferCard extends StatelessWidget {
                         offer.venueName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall
+                        style: Theme.of(context).textTheme.titleSmall
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -558,10 +542,7 @@ class _GalleryTile extends StatelessWidget {
   final String caption;
   final String imageUrl;
 
-  const _GalleryTile({
-    required this.caption,
-    required this.imageUrl,
-  });
+  const _GalleryTile({required this.caption, required this.imageUrl});
 
   @override
   Widget build(BuildContext context) {
@@ -592,8 +573,10 @@ class _GalleryTile extends StatelessWidget {
                 alignment: Alignment.bottomCenter,
                 child: Container(
                   width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   color: Colors.black.withValues(alpha: 0.62),
                   child: Text(
                     caption,
@@ -618,10 +601,7 @@ class _EventCard extends StatelessWidget {
   final CustomerEvent event;
   final VoidCallback? onBook;
 
-  const _EventCard({
-    required this.event,
-    this.onBook,
-  });
+  const _EventCard({required this.event, this.onBook});
 
   @override
   Widget build(BuildContext context) {
@@ -641,9 +621,7 @@ class _EventCard extends StatelessWidget {
                     event.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
+                    style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),

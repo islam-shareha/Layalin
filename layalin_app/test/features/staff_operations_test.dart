@@ -100,116 +100,118 @@ void main() {
     );
   }
 
-  test(
-    'Tickets desk blocks Paymob method for desk collection and allows Fawry/InstaPay/Cash',
-    () async {
-      final postedMethods = <String>[];
-      final adapter = _FakeHttpClientAdapter((options, _, _) async {
-        if (options.path == '/api/tickets/collect' && options.method == 'POST') {
-          final body = Map<String, dynamic>.from(options.data as Map);
-          postedMethods.add(body['method'].toString());
-          return _jsonResponse(201, {
-            'booking': {
-              'id': 31,
-              'booking_code': 'TKT-DESK1',
-              'party_title': 'Gala Night',
-              'ticket_count': 2,
-              'total_price': 600,
-              'payment_method': body['method'],
-              'payment_status': 'paid',
-              'status': 'approved',
+  test('Tickets desk blocks Paymob method for desk collection and allows Fawry/InstaPay/Cash', () async {
+    final postedMethods = <String>[];
+    final adapter = _FakeHttpClientAdapter((options, _, _) async {
+      if (options.path == '/api/tickets/collect' && options.method == 'POST') {
+        final body = Map<String, dynamic>.from(options.data as Map);
+        postedMethods.add(body['method'].toString());
+        return _jsonResponse(201, {
+          'booking': {
+            'id': 31,
+            'booking_code': 'TKT-DESK1',
+            'party_title': 'Gala Night',
+            'ticket_count': 2,
+            'total_price': 600,
+            'payment_method': body['method'],
+            'payment_status': 'paid',
+            'status': 'approved',
+          },
+          'passes': [
+            {
+              'id': 10,
+              'booking_id': 31,
+              'guest_name': 'Omar',
+              'qr_token': 'QR-10',
             },
-            'passes': [
-              {'id': 10, 'booking_id': 31, 'guest_name': 'Omar', 'qr_token': 'QR-10'},
-            ],
-          });
-        }
-        return _jsonResponse(404, {'error': 'Not found'});
-      });
-
-      final container = await createContainer(adapter);
-      addTearDown(container.dispose);
-
-      final repo = container.read(staffRepositoryProvider);
-
-      // Paymob must be rejected locally before calling POST /api/tickets/collect.
-      await expectLater(
-        () => repo.collectDeskTickets(
-          const DeskTicketCollectPayload(
-            customerId: 4,
-            eventId: 1,
-            tickets: 2,
-            method: 'paymob',
-          ),
-        ),
-        throwsFormatException,
-      );
-      expect(postedMethods, isEmpty);
-
-      // Fawry, InstaPay, and Cash succeed cleanly.
-      for (final m in const ['fawry', 'instapay', 'cash']) {
-        await repo.collectDeskTickets(
-          DeskTicketCollectPayload(
-            customerId: 4,
-            eventId: 1,
-            tickets: 2,
-            method: m,
-            transferImage: m == 'instapay' ? 'data:image/png;base64,AAA=' : null,
-          ),
-        );
+          ],
+        });
       }
-      expect(postedMethods, equals(['fawry', 'instapay', 'cash']));
-    },
-  );
+      return _jsonResponse(404, {'error': 'Not found'});
+    });
 
-  test(
-    'CRM staff update calls PATCH /api/crm/tasks/:id/staff-update with validated status/notes',
-    () async {
-      Map<String, dynamic>? capturedPatch;
-      final adapter = _FakeHttpClientAdapter((options, _, _) async {
-        if (options.path == '/api/crm/tasks/12/staff-update' &&
-            options.method == 'PATCH') {
-          capturedPatch = Map<String, dynamic>.from(options.data as Map);
-          return _jsonResponse(200, {
-            'task': {
-              'id': 12,
-              'customer_name': 'Hassan Ali',
-              'status': capturedPatch!['status'],
-              'last_comment': capturedPatch!['lastComment'],
-              'meetings_count': capturedPatch!['meetingsCount'],
-            },
-          });
-        }
-        return _jsonResponse(404, {'error': 'Not found'});
-      });
+    final container = await createContainer(adapter);
+    addTearDown(container.dispose);
 
-      final container = await createContainer(adapter);
-      addTearDown(container.dispose);
+    final repo = container.read(staffRepositoryProvider);
 
-      final repo = container.read(staffRepositoryProvider);
-
-      // Rejects invalid status locally.
-      await expectLater(
-        () => repo.updateCrmTaskAsStaff(
-          taskId: 12,
-          status: 'invalid_status',
-          lastComment: 'Called client',
+    // Paymob must be rejected locally before calling POST /api/tickets/collect.
+    await expectLater(
+      () => repo.collectDeskTickets(
+        const DeskTicketCollectPayload(
+          customerId: 4,
+          eventId: 1,
+          tickets: 2,
+          method: 'paymob',
         ),
-        throwsFormatException,
-      );
+      ),
+      throwsFormatException,
+    );
+    expect(postedMethods, isEmpty);
 
-      final updated = await repo.updateCrmTaskAsStaff(
-        taskId: 12,
-        status: 'in_progress',
-        lastComment: 'Confirmed hall tour tomorrow',
-        meetingsCount: 2,
+    // Fawry, InstaPay, and Cash succeed cleanly.
+    for (final m in const ['fawry', 'instapay', 'cash']) {
+      await repo.collectDeskTickets(
+        DeskTicketCollectPayload(
+          customerId: 4,
+          eventId: 1,
+          tickets: 2,
+          method: m,
+          transferImage: m == 'instapay' ? 'data:image/png;base64,AAA=' : null,
+        ),
       );
-      expect(updated.status, equals('in_progress'));
-      expect(capturedPatch!['status'], equals('in_progress'));
-      expect(capturedPatch!['lastComment'], equals('Confirmed hall tour tomorrow'));
-      expect(capturedPatch!['meetingsCount'], equals(2));
-    },
-  );
+    }
+    expect(postedMethods, equals(['fawry', 'instapay', 'cash']));
+  });
+
+  test('CRM staff update calls PATCH /api/crm/tasks/:id/staff-update with validated status/notes', () async {
+    Map<String, dynamic>? capturedPatch;
+    final adapter = _FakeHttpClientAdapter((options, _, _) async {
+      if (options.path == '/api/crm/tasks/12/staff-update' &&
+          options.method == 'PATCH') {
+        capturedPatch = Map<String, dynamic>.from(options.data as Map);
+        return _jsonResponse(200, {
+          'task': {
+            'id': 12,
+            'customer_name': 'Hassan Ali',
+            'status': capturedPatch!['status'],
+            'last_comment': capturedPatch!['lastComment'],
+            'meetings_count': capturedPatch!['meetingsCount'],
+          },
+        });
+      }
+      return _jsonResponse(404, {'error': 'Not found'});
+    });
+
+    final container = await createContainer(adapter);
+    addTearDown(container.dispose);
+
+    final repo = container.read(staffRepositoryProvider);
+
+    // Rejects invalid status locally.
+    await expectLater(
+      () => repo.updateCrmTaskAsStaff(
+        taskId: 12,
+        status: 'invalid_status',
+        lastComment: 'Called client',
+      ),
+      throwsFormatException,
+    );
+
+    final updated = await repo.updateCrmTaskAsStaff(
+      taskId: 12,
+      status: 'in_progress',
+      lastComment: 'Confirmed hall tour tomorrow',
+      meetingsCount: 2,
+    );
+    expect(updated.status, equals('in_progress'));
+    expect(capturedPatch!['status'], equals('in_progress'));
+    expect(
+      capturedPatch!['lastComment'],
+      equals('Confirmed hall tour tomorrow'),
+    );
+    expect(capturedPatch!['meetingsCount'], equals(2));
+  });
 
   testWidgets(
     'CRM, RoyalGate, QuoteOrders, TicketsDesk, and StaffReports panels render inside StaffShell',
@@ -248,7 +250,12 @@ void main() {
                 },
               ],
               'pagination': {'nextCursor': null, 'hasMore': false},
-              'summary': {'total': 1, 'active': 1, 'completed': 0, 'approved': 0},
+              'summary': {
+                'total': 1,
+                'active': 1,
+                'completed': 0,
+                'approved': 0,
+              },
             });
           case '/api/crm/customers':
             return _jsonResponse(200, {
@@ -300,7 +307,11 @@ void main() {
               'quote': {
                 'total': 8050,
                 'lines': [
-                  {'labelAr': 'القاعة الرئيسية', 'labelEn': 'Conference Hall', 'total': 6800},
+                  {
+                    'labelAr': 'القاعة الرئيسية',
+                    'labelEn': 'Conference Hall',
+                    'total': 6800,
+                  },
                   {'labelAr': 'داتا شو', 'labelEn': 'Data Show', 'total': 1250},
                 ],
               },
@@ -332,7 +343,11 @@ void main() {
                 },
               ],
               'settings': {'instapayNumber': '01001112233', 'fawryCode': '555'},
-              'payableMethods': {'instapay': true, 'fawry': true, 'paymob': true},
+              'payableMethods': {
+                'instapay': true,
+                'fawry': true,
+                'paymob': true,
+              },
             });
           case '/api/tickets/customers':
             return _jsonResponse(200, {
@@ -376,7 +391,9 @@ void main() {
       addTearDown(container.dispose);
 
       // 1. CrmPanel
-      await tester.pumpWidget(wrapApp(container, const Scaffold(body: CrmPanel())));
+      await tester.pumpWidget(
+        wrapApp(container, const Scaffold(body: CrmPanel())),
+      );
       await tester.pumpAndSettle();
       expect(find.textContaining('Hassan Ali'), findsWidgets);
 

@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../features/auth/server_url_dialog.dart';
+import '../../features/auth/presentation/server_url_dialog.dart';
 import '../auth/auth_provider.dart';
 import '../auth/models.dart';
 import '../auth/visibility_provider.dart';
@@ -66,12 +66,7 @@ final _railExtendedProvider = NotifierProvider<_RailExtendedNotifier, bool>(
   _RailExtendedNotifier.new,
 );
 
-enum _AvatarMenuAction {
-  uploadAvatar,
-  removeAvatar,
-  serverSettings,
-  logout,
-}
+enum _AvatarMenuAction { uploadAvatar, removeAvatar, serverSettings, logout }
 
 /// Adaptive mobile (`< 720dp`) and tablet/desktop (`>= 720dp`) portal shell.
 ///
@@ -230,8 +225,7 @@ class AdaptiveShell extends ConsumerWidget {
               _AvatarMenuButton(
                 user: user,
                 baseUrl: baseUrl,
-                onSelected: (action) =>
-                    _handleMenuAction(context, ref, action),
+                onSelected: (action) => _handleMenuAction(context, ref, action),
               ),
               if (isDesktop)
                 _ShellIconButton(
@@ -310,9 +304,7 @@ class AdaptiveShell extends ConsumerWidget {
                           onPressed: () =>
                               ref.read(_railExtendedProvider.notifier).toggle(),
                           child: Icon(
-                            isRailExtended
-                                ? Icons.menu_open
-                                : Icons.menu,
+                            isRailExtended ? Icons.menu_open : Icons.menu,
                           ),
                         ),
                       ),
@@ -374,14 +366,14 @@ class AdaptiveShell extends ConsumerWidget {
   Future<void> _uploadAvatar(BuildContext context, WidgetRef ref) async {
     final strings = AppStrings.of(context);
     try {
-      final dataUrl =
-          await ImagePickerField.pickAndEncode(picker: avatarPicker);
+      final dataUrl = await ImagePickerField.pickAndEncode(
+        picker: avatarPicker,
+      );
       if (dataUrl == null || !context.mounted) return;
       await ref.read(authProvider.notifier).updateAvatar(dataUrl);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.t('avatar_updated'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('avatar_updated'))));
     } on FormatException catch (err) {
       if (!context.mounted) return;
       final isSize = err.message.contains('6 MB');
@@ -396,9 +388,8 @@ class AdaptiveShell extends ConsumerWidget {
       );
     } on ApiException catch (err) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -412,14 +403,12 @@ class AdaptiveShell extends ConsumerWidget {
     try {
       await ref.read(authProvider.notifier).clearAvatar();
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.t('avatar_removed'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('avatar_removed'))));
     } on ApiException catch (err) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -469,10 +458,7 @@ class _BadgedNavIcon extends StatelessWidget {
     if (badgeCount <= 0) {
       return iconWidget;
     }
-    return Badge.count(
-      count: badgeCount,
-      child: iconWidget,
-    );
+    return Badge.count(count: badgeCount, child: iconWidget);
   }
 }
 
@@ -546,7 +532,11 @@ class _AvatarMenuButton extends StatelessWidget {
             value: _AvatarMenuAction.removeAvatar,
             child: Row(
               children: [
-                Icon(Icons.delete_outline, size: 18, color: colors.statusRejected),
+                Icon(
+                  Icons.delete_outline,
+                  size: 18,
+                  color: colors.statusRejected,
+                ),
                 const SizedBox(width: 10),
                 Text(strings.t('remove_photo')),
               ],
@@ -645,8 +635,9 @@ class _ShellDrawer extends StatelessWidget {
                     radius: 22,
                     backgroundColor: colors.accentSoft,
                     backgroundImage: avatarImage,
-                    onBackgroundImageError:
-                        avatarImage != null ? (_, _) {} : null,
+                    onBackgroundImageError: avatarImage != null
+                        ? (_, _) {}
+                        : null,
                     child: avatarImage == null
                         ? Text(
                             _userInitials(user),
@@ -669,9 +660,7 @@ class _ShellDrawer extends StatelessWidget {
                               : strings.t('app_name'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
+                          style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         if (user != null && user!.email.isNotEmpty)
@@ -679,9 +668,7 @@ class _ShellDrawer extends StatelessWidget {
                             user!.email,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: colors.inkMuted),
                           ),
                       ],
@@ -708,8 +695,12 @@ class _ShellDrawer extends StatelessWidget {
                     title: Text(
                       item.label,
                       style: TextStyle(
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? colors.accentBright : colors.inkPrimary,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: selected
+                            ? colors.accentBright
+                            : colors.inkPrimary,
                       ),
                     ),
                     trailing: item.badgeCount > 0

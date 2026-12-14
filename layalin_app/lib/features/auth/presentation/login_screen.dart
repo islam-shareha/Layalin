@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/auth/auth_provider.dart';
-import '../../core/auth/visibility_provider.dart';
-import '../../core/l10n/app_strings.dart';
-import '../../core/l10n/locale_provider.dart';
-import '../../core/network/api_exception.dart';
-import '../../core/network/providers.dart';
-import '../../core/theme/layalin_theme.dart';
+import '../../../core/auth/auth_provider.dart';
+import '../../../core/auth/visibility_provider.dart';
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/l10n/locale_provider.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/providers.dart';
+import '../../../core/theme/layalin_theme.dart';
 import 'password_reset_dialog.dart';
 import 'register_sheet.dart';
 import 'server_url_dialog.dart';
@@ -45,7 +45,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _errorMessage = null;
     });
     try {
-      await ref.read(authProvider.notifier).login(
+      await ref
+          .read(authProvider.notifier)
+          .login(
             identifier: _identifierController.text,
             password: _passwordController.text,
           );
@@ -131,7 +133,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: colors.accentBright.withValues(alpha: 0.35),
+                              color: colors.accentBright.withValues(
+                                alpha: 0.35,
+                              ),
                             ),
                           ),
                           child: Column(
@@ -169,9 +173,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const SizedBox(height: 10),
                               Text(
                                 strings.t('login_subtitle'),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
+                                style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
                                       color: LayalinColors.heroStageInk
                                           .withValues(alpha: 0.85),
@@ -231,8 +233,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ),
                                     validator: (value) =>
                                         (value ?? '').trim().isEmpty
-                                            ? strings.t('identifier_required')
-                                            : null,
+                                        ? strings.t('identifier_required')
+                                        : null,
                                   ),
                                   const SizedBox(height: 12),
                                   TextFormField(
@@ -258,10 +260,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         ),
                                       ),
                                     ),
-                                    validator: (value) =>
-                                        (value ?? '').isEmpty
-                                            ? strings.t('password_required')
-                                            : null,
+                                    validator: (value) => (value ?? '').isEmpty
+                                        ? strings.t('password_required')
+                                        : null,
                                   ),
                                   const SizedBox(height: 6),
                                   Align(
@@ -273,10 +274,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       onPressed: _submitting
                                           ? null
                                           : () => PasswordResetDialog.show(
-                                                context,
-                                                initialIdentifier:
-                                                    _identifierController.text,
-                                              ),
+                                              context,
+                                              initialIdentifier:
+                                                  _identifierController.text,
+                                            ),
                                       child: Text(strings.t('forgot_password')),
                                     ),
                                   ),
@@ -334,9 +335,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           child: Text(
                             baseUrl,
                             textDirection: TextDirection.ltr,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
+                            style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(color: colors.inkMuted),
                           ),
                         ),

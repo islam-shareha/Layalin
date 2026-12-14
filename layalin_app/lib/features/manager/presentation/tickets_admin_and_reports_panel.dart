@@ -78,9 +78,9 @@ class _TicketsAdminAndReportsPanelState
     final code = _lookupCtrl.text.trim();
     if (code.isEmpty) return;
     try {
-      final data = await ref.read(managerRepositoryProvider).lookupTicketStatus(
-        code,
-      );
+      final data = await ref
+          .read(managerRepositoryProvider)
+          .lookupTicketStatus(code);
       if (!mounted) return;
       setState(() => _lookupResult = data.toString());
     } on ApiException catch (err) {

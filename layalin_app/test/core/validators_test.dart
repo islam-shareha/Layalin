@@ -3,39 +3,48 @@ import 'package:layalin_app/core/utils/validators.dart';
 
 void main() {
   group('Validators', () {
-    test('normalizePhone handles +20, 0020, spaces, hyphens, and RTL marks', () {
-      expect(Validators.normalizePhone('+20 100 123 4567'), equals('01001234567'));
-      expect(
-        Validators.normalizePhone('0020\u200f100-123-4567'),
-        equals('01001234567'),
-      );
-      expect(Validators.normalizePhone('00201001234567'), equals('01001234567'));
-      expect(
-        Validators.normalizePhone(' \u200e(0100)-123.4567\u00a0 '),
-        equals('01001234567'),
-      );
-      expect(Validators.normalizePhone(null), equals(''));
-    });
+    test(
+      'normalizePhone handles +20, 0020, spaces, hyphens, and RTL marks',
+      () {
+        expect(
+          Validators.normalizePhone('+20 100 123 4567'),
+          equals('01001234567'),
+        );
+        expect(
+          Validators.normalizePhone('0020\u200f100-123-4567'),
+          equals('01001234567'),
+        );
+        expect(
+          Validators.normalizePhone('00201001234567'),
+          equals('01001234567'),
+        );
+        expect(
+          Validators.normalizePhone(' \u200e(0100)-123.4567\u00a0 '),
+          equals('01001234567'),
+        );
+        expect(Validators.normalizePhone(null), equals(''));
+      },
+    );
 
-    test('isValidPhone accepts Egyptian mobile prefixes 010/011/012/015 only', () {
-      expect(Validators.isValidPhone('+20 100 123 4567'), isTrue);
-      expect(Validators.isValidPhone('01112345678'), isTrue);
-      expect(Validators.isValidPhone('01212345678'), isTrue);
-      expect(Validators.isValidPhone('01512345678'), isTrue);
+    test(
+      'isValidPhone accepts Egyptian mobile prefixes 010/011/012/015 only',
+      () {
+        expect(Validators.isValidPhone('+20 100 123 4567'), isTrue);
+        expect(Validators.isValidPhone('01112345678'), isTrue);
+        expect(Validators.isValidPhone('01212345678'), isTrue);
+        expect(Validators.isValidPhone('01512345678'), isTrue);
 
-      expect(Validators.isValidPhone('01312345678'), isFalse);
-      expect(Validators.isValidPhone('0101234567'), isFalse);
-      expect(Validators.isValidPhone('010123456789'), isFalse);
-      expect(Validators.isValidPhone(''), isFalse);
-    });
+        expect(Validators.isValidPhone('01312345678'), isFalse);
+        expect(Validators.isValidPhone('0101234567'), isFalse);
+        expect(Validators.isValidPhone('010123456789'), isFalse);
+        expect(Validators.isValidPhone(''), isFalse);
+      },
+    );
 
     test('isValidFullName requires exact 4 parts', () {
       expect(Validators.isValidFullName('Ahmed Mohamed Ali'), isFalse);
       expect(Validators.isValidFullName('Ahmed Mohamed Ali Hassan'), isTrue);
-      expect(
-        Validators.isValidFullName('  أحمد   محمد  علي   حسن  '),
-        isTrue,
-      );
+      expect(Validators.isValidFullName('  أحمد   محمد  علي   حسن  '), isTrue);
       expect(
         Validators.isValidFullName('Ahmed Mohamed Ali Hassan Ibrahim'),
         isFalse,

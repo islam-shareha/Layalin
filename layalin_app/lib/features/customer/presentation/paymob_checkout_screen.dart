@@ -63,7 +63,9 @@ class _PaymobCheckoutScreenState extends ConsumerState<PaymobCheckoutScreen> {
         ..setNavigationDelegate(
           NavigationDelegate(
             onNavigationRequest: (request) {
-              if (request.url.contains('/api/tickets/webhooks/paymob/response')) {
+              if (request.url.contains(
+                '/api/tickets/webhooks/paymob/response',
+              )) {
                 Future.microtask(_refreshStatus);
               }
               return NavigationDecision.navigate;
@@ -93,7 +95,9 @@ class _PaymobCheckoutScreenState extends ConsumerState<PaymobCheckoutScreen> {
           .getTicketStatus(widget.bookingCode);
       if (!mounted) return;
       setState(() {
-        _latestStatus = res.status.isNotEmpty ? res.status : res.booking.paymentStatus;
+        _latestStatus = res.status.isNotEmpty
+            ? res.status
+            : res.booking.paymentStatus;
         _checkingStatus = false;
       });
       if (_latestStatus == 'paid') {
@@ -178,9 +182,7 @@ class _PaymobCheckoutScreenState extends ConsumerState<PaymobCheckoutScreen> {
                                 const SizedBox(height: 12),
                                 Text(
                                   widget.bookingCode,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
+                                  style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(height: 16),
@@ -191,10 +193,13 @@ class _PaymobCheckoutScreenState extends ConsumerState<PaymobCheckoutScreen> {
                                 ),
                                 const SizedBox(height: 10),
                                 OutlinedButton.icon(
-                                  onPressed:
-                                      _checkingStatus ? null : _refreshStatus,
+                                  onPressed: _checkingStatus
+                                      ? null
+                                      : _refreshStatus,
                                   icon: const Icon(Icons.refresh),
-                                  label: Text(strings.t('verify_payment_status')),
+                                  label: Text(
+                                    strings.t('verify_payment_status'),
+                                  ),
                                 ),
                               ],
                             ),

@@ -97,21 +97,21 @@ class _AccountAuditVisibilityPanelState
     final strings = AppStrings.of(context);
     setState(() => _savingVis = true);
     try {
-      await ref.read(managerRepositoryProvider).updatePortalVisibility(
+      await ref
+          .read(managerRepositoryProvider)
+          .updatePortalVisibility(
             PortalVisibility(staff: _staffVis, client: _clientVis),
           );
       await ref.read(visibilityProvider.notifier).refresh(silent: true);
       if (!mounted) return;
       setState(() => _savingVis = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(strings.t('save'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('save'))));
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() => _savingVis = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -120,7 +120,9 @@ class _AccountAuditVisibilityPanelState
     final curr = _currentPassCtrl.text;
     if (curr.isEmpty) return;
     try {
-      await ref.read(managerRepositoryProvider).updateManagerAccount(
+      await ref
+          .read(managerRepositoryProvider)
+          .updateManagerAccount(
             currentPassword: curr,
             username: _usernameCtrl.text.trim(),
             email: _emailCtrl.text.trim(),
@@ -128,14 +130,12 @@ class _AccountAuditVisibilityPanelState
           );
       _currentPassCtrl.clear();
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(strings.t('save'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.t('save'))));
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -153,100 +153,102 @@ class _AccountAuditVisibilityPanelState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        Text(
-          strings.t('portal_visibility'),
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          strings.t('staff_visibility'),
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        ...PortalVisibility.staffKeys.map(
-          (k) => SwitchListTile(
-            dense: true,
-            title: Text('staff.$k'),
-            value: _staffVis[k] ?? true,
-            onChanged: (v) => setState(() => _staffVis[k] = v),
+          Text(
+            strings.t('portal_visibility'),
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
-        ),
-        const Divider(),
-        Text(
-          strings.t('client_visibility'),
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        ...PortalVisibility.clientKeys.map(
-          (k) => SwitchListTile(
-            dense: true,
-            title: Text('client.$k'),
-            value: _clientVis[k] ?? true,
-            onChanged: (v) => setState(() => _clientVis[k] = v),
+          const SizedBox(height: 8),
+          Text(
+            strings.t('staff_visibility'),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-        ),
-        const SizedBox(height: 8),
-        ElevatedButton.icon(
-          key: const ValueKey('save_visibility_button'),
-          onPressed: _savingVis ? null : _saveVisibility,
-          icon: const Icon(Icons.visibility_outlined),
-          label: Text(strings.t('save_visibility')),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          strings.t('manager_account'),
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _usernameCtrl,
-          decoration: const InputDecoration(labelText: 'Username'),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _emailCtrl,
-          decoration: InputDecoration(labelText: strings.t('email')),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _phoneCtrl,
-          decoration: InputDecoration(labelText: strings.t('phone')),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _currentPassCtrl,
-          obscureText: true,
-          decoration: InputDecoration(labelText: strings.t('password')),
-        ),
-        const SizedBox(height: 8),
-        ElevatedButton(
-          onPressed: _saveAccount,
-          child: Text(strings.t('save')),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          strings.t('audit_logs'),
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 8),
-        if (_logs.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(strings.t('empty_title')),
+          ...PortalVisibility.staffKeys.map(
+            (k) => SwitchListTile(
+              dense: true,
+              title: Text('staff.$k'),
+              value: _staffVis[k] ?? true,
+              onChanged: (v) => setState(() => _staffVis[k] = v),
             ),
-          )
-        else
-          ..._logs.map(
-            (l) => Card(
-              child: ListTile(
-                title: Text(l.action),
-                subtitle: Text(
-                  [l.actorName, l.targetType, l.createdAt]
-                      .where((e) => e.isNotEmpty)
-                      .join(' · '),
+          ),
+          const Divider(),
+          Text(
+            strings.t('client_visibility'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          ...PortalVisibility.clientKeys.map(
+            (k) => SwitchListTile(
+              dense: true,
+              title: Text('client.$k'),
+              value: _clientVis[k] ?? true,
+              onChanged: (v) => setState(() => _clientVis[k] = v),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton.icon(
+            key: const ValueKey('save_visibility_button'),
+            onPressed: _savingVis ? null : _saveVisibility,
+            icon: const Icon(Icons.visibility_outlined),
+            label: Text(strings.t('save_visibility')),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            strings.t('manager_account'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _usernameCtrl,
+            decoration: const InputDecoration(labelText: 'Username'),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _emailCtrl,
+            decoration: InputDecoration(labelText: strings.t('email')),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _phoneCtrl,
+            decoration: InputDecoration(labelText: strings.t('phone')),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _currentPassCtrl,
+            obscureText: true,
+            decoration: InputDecoration(labelText: strings.t('password')),
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton(
+            onPressed: _saveAccount,
+            child: Text(strings.t('save')),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            strings.t('audit_logs'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          if (_logs.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(strings.t('empty_title')),
+              ),
+            )
+          else
+            ..._logs.map(
+              (l) => Card(
+                child: ListTile(
+                  title: Text(l.action),
+                  subtitle: Text(
+                    [
+                      l.actorName,
+                      l.targetType,
+                      l.createdAt,
+                    ].where((e) => e.isNotEmpty).join(' · '),
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

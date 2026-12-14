@@ -58,7 +58,9 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    tempCookieDir = await Directory.systemTemp.createTemp('layalin_cookie_test_');
+    tempCookieDir = await Directory.systemTemp.createTemp(
+      'layalin_cookie_test_',
+    );
   });
 
   tearDown(() async {
@@ -113,7 +115,11 @@ void main() {
           isA<ApiException>()
               .having((e) => e.statusCode, 'statusCode', 401)
               .having((e) => e.isUnauthorized, 'isUnauthorized', isTrue)
-              .having((e) => e.isVisibilityBlocked, 'isVisibilityBlocked', isFalse)
+              .having(
+                (e) => e.isVisibilityBlocked,
+                'isVisibilityBlocked',
+                isFalse,
+              )
               .having((e) => e.message, 'message', 'يجب تسجيل الدخول أولاً.'),
         ),
       );
@@ -125,7 +131,11 @@ void main() {
           isA<ApiException>()
               .having((e) => e.statusCode, 'statusCode', 403)
               .having((e) => e.isUnauthorized, 'isUnauthorized', isFalse)
-              .having((e) => e.isVisibilityBlocked, 'isVisibilityBlocked', isTrue)
+              .having(
+                (e) => e.isVisibilityBlocked,
+                'isVisibilityBlocked',
+                isTrue,
+              )
               .having((e) => e.message, 'message', 'هذا القسم غير متاح'),
         ),
       );
@@ -137,37 +147,54 @@ void main() {
           isA<ApiException>()
               .having((e) => e.statusCode, 'statusCode', 502)
               .having((e) => e.isUnauthorized, 'isUnauthorized', isFalse)
-              .having((e) => e.isVisibilityBlocked, 'isVisibilityBlocked', isFalse)
+              .having(
+                (e) => e.isVisibilityBlocked,
+                'isVisibilityBlocked',
+                isFalse,
+              )
               .having((e) => e.message, 'message', isNotEmpty),
         ),
       );
     });
 
-    test('non-visibility 403 error does not flag isVisibilityBlocked', () async {
-      final deps = await createDeps();
-      String? visibilityMessage;
-      final adapter = _FakeHttpClientAdapter((_, _, _) async {
-        return _jsonResponse(403, {'error': 'غير مصرح لك بالوصول لهذه العملية.'});
-      });
+    test(
+      'non-visibility 403 error does not flag isVisibilityBlocked',
+      () async {
+        final deps = await createDeps();
+        String? visibilityMessage;
+        final adapter = _FakeHttpClientAdapter((_, _, _) async {
+          return _jsonResponse(403, {
+            'error': 'غير مصرح لك بالوصول لهذه العملية.',
+          });
+        });
 
-      final client = ApiClient(
-        serverConfig: deps.config,
-        cookieJar: deps.jar,
-        httpClientAdapter: adapter,
-        onVisibilityBlocked: (msg) => visibilityMessage = msg,
-      );
+        final client = ApiClient(
+          serverConfig: deps.config,
+          cookieJar: deps.jar,
+          httpClientAdapter: adapter,
+          onVisibilityBlocked: (msg) => visibilityMessage = msg,
+        );
 
-      await expectLater(
-        () => client.postJson('/api/staff/action', data: {'ok': true}),
-        throwsA(
-          isA<ApiException>()
-              .having((e) => e.statusCode, 'statusCode', 403)
-              .having((e) => e.isVisibilityBlocked, 'isVisibilityBlocked', isFalse)
-              .having((e) => e.message, 'message', 'غير مصرح لك بالوصول لهذه العملية.'),
-        ),
-      );
-      expect(visibilityMessage, isNull);
-    });
+        await expectLater(
+          () => client.postJson('/api/staff/action', data: {'ok': true}),
+          throwsA(
+            isA<ApiException>()
+                .having((e) => e.statusCode, 'statusCode', 403)
+                .having(
+                  (e) => e.isVisibilityBlocked,
+                  'isVisibilityBlocked',
+                  isFalse,
+                )
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'غير مصرح لك بالوصول لهذه العملية.',
+                ),
+          ),
+        );
+        expect(visibilityMessage, isNull);
+      },
+    );
 
     test('persists layali_sid cookie across requests and omits Origin/Referer', () async {
       final deps = await createDeps();
@@ -179,13 +206,13 @@ void main() {
               'user': {'id': '1', 'role': 'customer'},
             },
             headers: {
-              'set-cookie': ['layali_sid=secret_session_123; Path=/; HttpOnly; SameSite=Lax'],
+              'set-cookie': [
+                'layali_sid=secret_session_123; Path=/; HttpOnly; SameSite=Lax',
+              ],
             },
           );
         }
-        return _jsonResponse(200, {
-          'seenCookie': options.headers['cookie'],
-        });
+        return _jsonResponse(200, {'seenCookie': options.headers['cookie']});
       });
 
       final client = ApiClient(
@@ -194,7 +221,10 @@ void main() {
         httpClientAdapter: adapter,
       );
 
-      await client.postJson('/api/auth/login', data: {'email': 'a@b.com', 'password': 'x'});
+      await client.postJson(
+        '/api/auth/login',
+        data: {'email': 'a@b.com', 'password': 'x'},
+      );
       final me = await client.getJson('/api/auth/me');
 
       expect(me['seenCookie'], contains('layali_sid=secret_session_123'));
@@ -207,7 +237,10 @@ void main() {
 
       await client.clearCookies();
       final afterClear = await client.getJson('/api/auth/me');
-      expect(afterClear['seenCookie']?.toString() ?? '', isNot(contains('layali_sid')));
+      expect(
+        afterClear['seenCookie']?.toString() ?? '',
+        isNot(contains('layali_sid')),
+      );
     });
 
     test('supports all JSON verbs, query params, and dynamic ServerConfig baseUrl updates', () async {
@@ -242,81 +275,103 @@ void main() {
       expect(delRes['method'], equals('DELETE'));
     });
 
-    test('getBytes and postBytes return bytes and map non-2xx JSON errors', () async {
-      final deps = await createDeps();
-      final pngStub = Uint8List.fromList([137, 80, 78, 71]);
-      final pdfStub = Uint8List.fromList(utf8.encode('%PDF-1.4'));
+    test(
+      'getBytes and postBytes return bytes and map non-2xx JSON errors',
+      () async {
+        final deps = await createDeps();
+        final pngStub = Uint8List.fromList([137, 80, 78, 71]);
+        final pdfStub = Uint8List.fromList(utf8.encode('%PDF-1.4'));
 
-      final adapter = _FakeHttpClientAdapter((options, _, _) async {
-        if (options.path == '/api/passes/1/qr.png') {
-          return ResponseBody.fromBytes(
-            pngStub,
-            200,
-            headers: {
-              Headers.contentTypeHeader: ['image/png'],
-            },
-          );
-        }
-        if (options.path == '/api/pdf/offer-draft') {
-          return ResponseBody.fromBytes(
-            pdfStub,
-            200,
-            headers: {
-              Headers.contentTypeHeader: ['application/pdf'],
-            },
-          );
-        }
-        return _jsonResponse(403, {'error': 'هذا القسم غير متاح حالياً بقرار الإدارة.'});
-      });
+        final adapter = _FakeHttpClientAdapter((options, _, _) async {
+          if (options.path == '/api/passes/1/qr.png') {
+            return ResponseBody.fromBytes(
+              pngStub,
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['image/png'],
+              },
+            );
+          }
+          if (options.path == '/api/pdf/offer-draft') {
+            return ResponseBody.fromBytes(
+              pdfStub,
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['application/pdf'],
+              },
+            );
+          }
+          return _jsonResponse(403, {
+            'error': 'هذا القسم غير متاح حالياً بقرار الإدارة.',
+          });
+        });
 
-      final client = ApiClient(
-        serverConfig: deps.config,
-        cookieJar: deps.jar,
-        httpClientAdapter: adapter,
-      );
-
-      final qrBytes = await client.getBytes('/api/passes/1/qr.png', query: {'dl': 1});
-      expect(qrBytes, equals(pngStub));
-
-      final pdfBytes = await client.postBytes('/api/pdf/offer-draft', data: {'id': 5});
-      expect(pdfBytes, equals(pdfStub));
-
-      await expectLater(
-        () => client.getBytes('/api/passes/99/pdf'),
-        throwsA(
-          isA<ApiException>()
-              .having((e) => e.statusCode, 'statusCode', 403)
-              .having((e) => e.isVisibilityBlocked, 'isVisibilityBlocked', isTrue)
-              .having((e) => e.message, 'message', 'هذا القسم غير متاح حالياً بقرار الإدارة.'),
-        ),
-      );
-    });
-
-    test('maps Dio connection timeouts and network errors to ApiException', () async {
-      final deps = await createDeps();
-      final adapter = _FakeHttpClientAdapter((options, _, _) async {
-        throw DioException(
-          requestOptions: options,
-          type: DioExceptionType.connectionTimeout,
-          message: 'Connection timed out',
+        final client = ApiClient(
+          serverConfig: deps.config,
+          cookieJar: deps.jar,
+          httpClientAdapter: adapter,
         );
-      });
 
-      final client = ApiClient(
-        serverConfig: deps.config,
-        cookieJar: deps.jar,
-        httpClientAdapter: adapter,
-      );
+        final qrBytes = await client.getBytes(
+          '/api/passes/1/qr.png',
+          query: {'dl': 1},
+        );
+        expect(qrBytes, equals(pngStub));
 
-      await expectLater(
-        () => client.getJson('/api/health'),
-        throwsA(
-          isA<ApiException>()
-              .having((e) => e.statusCode, 'statusCode', isNull)
-              .having((e) => e.message, 'message', isNotEmpty),
-        ),
-      );
-    });
+        final pdfBytes = await client.postBytes(
+          '/api/pdf/offer-draft',
+          data: {'id': 5},
+        );
+        expect(pdfBytes, equals(pdfStub));
+
+        await expectLater(
+          () => client.getBytes('/api/passes/99/pdf'),
+          throwsA(
+            isA<ApiException>()
+                .having((e) => e.statusCode, 'statusCode', 403)
+                .having(
+                  (e) => e.isVisibilityBlocked,
+                  'isVisibilityBlocked',
+                  isTrue,
+                )
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'هذا القسم غير متاح حالياً بقرار الإدارة.',
+                ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'maps Dio connection timeouts and network errors to ApiException',
+      () async {
+        final deps = await createDeps();
+        final adapter = _FakeHttpClientAdapter((options, _, _) async {
+          throw DioException(
+            requestOptions: options,
+            type: DioExceptionType.connectionTimeout,
+            message: 'Connection timed out',
+          );
+        });
+
+        final client = ApiClient(
+          serverConfig: deps.config,
+          cookieJar: deps.jar,
+          httpClientAdapter: adapter,
+        );
+
+        await expectLater(
+          () => client.getJson('/api/health'),
+          throwsA(
+            isA<ApiException>()
+                .having((e) => e.statusCode, 'statusCode', isNull)
+                .having((e) => e.message, 'message', isNotEmpty),
+          ),
+        );
+      },
+    );
 
     test('Riverpod providers expose ServerConfig and ApiClient', () async {
       final prefs = await SharedPreferences.getInstance();

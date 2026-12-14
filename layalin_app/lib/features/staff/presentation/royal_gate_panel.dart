@@ -58,8 +58,9 @@ class _RoyalGatePanelState extends ConsumerState<RoyalGatePanel> {
       if (!mounted) return;
       setState(() {
         _catalog = catalog;
-        _selectedVenueId =
-            catalog.venues.isNotEmpty ? catalog.venues.first.id : null;
+        _selectedVenueId = catalog.venues.isNotEmpty
+            ? catalog.venues.first.id
+            : null;
         _loading = false;
       });
     } on ApiException catch (err) {
@@ -105,15 +106,13 @@ class _RoyalGatePanelState extends ConsumerState<RoyalGatePanel> {
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     } catch (err) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.toString())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.toString())));
     }
   }
 
@@ -132,9 +131,8 @@ class _RoyalGatePanelState extends ConsumerState<RoyalGatePanel> {
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -240,8 +238,9 @@ class _RoyalGatePanelState extends ConsumerState<RoyalGatePanel> {
             runSpacing: 8,
             children: _catalog.items.map((item) {
               final selected = _selectedItemIds.contains(item.id);
-              final title =
-                  isAr || item.nameEn.isEmpty ? item.nameAr : item.nameEn;
+              final title = isAr || item.nameEn.isEmpty
+                  ? item.nameAr
+                  : item.nameEn;
               return FilterChip(
                 label: Text('$title (${item.price.toStringAsFixed(0)})'),
                 selected: selected,

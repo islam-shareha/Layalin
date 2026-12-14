@@ -77,17 +77,17 @@ class ApiClient {
     HttpClientAdapter? httpClientAdapter,
     this.onUnauthorized,
     this.onVisibilityBlocked,
-  })  : _cookieJar = cookieJar ?? _LazyPersistCookieJar(),
-        _dio = Dio(
-          BaseOptions(
-            baseUrl: serverConfig.baseUrl,
-            connectTimeout: const Duration(seconds: 15),
-            receiveTimeout: const Duration(seconds: 30),
-            sendTimeout: const Duration(seconds: 30),
-            headers: const {'Accept': 'application/json'},
-            validateStatus: (_) => true,
-          ),
-        ) {
+  }) : _cookieJar = cookieJar ?? _LazyPersistCookieJar(),
+       _dio = Dio(
+         BaseOptions(
+           baseUrl: serverConfig.baseUrl,
+           connectTimeout: const Duration(seconds: 15),
+           receiveTimeout: const Duration(seconds: 30),
+           sendTimeout: const Duration(seconds: 30),
+           headers: const {'Accept': 'application/json'},
+           validateStatus: (_) => true,
+         ),
+       ) {
     if (httpClientAdapter != null) {
       _dio.httpClientAdapter = httpClientAdapter;
     }
@@ -113,8 +113,7 @@ class ApiClient {
   Future<Map<String, dynamic>> getJson(
     String path, {
     Map<String, dynamic>? query,
-  }) =>
-      _requestJson('GET', path, query: query);
+  }) => _requestJson('GET', path, query: query);
 
   /// Sends a `POST` request with optional [data] and decodes the JSON object response.
   Future<Map<String, dynamic>> postJson(String path, {Object? data}) =>
@@ -133,10 +132,7 @@ class ApiClient {
       _requestJson('DELETE', path);
 
   /// Sends a `GET` request and returns raw response bytes (e.g. PNG QR or PDF).
-  Future<Uint8List> getBytes(
-    String path, {
-    Map<String, dynamic>? query,
-  }) =>
+  Future<Uint8List> getBytes(String path, {Map<String, dynamic>? query}) =>
       _requestBytes('GET', path, query: query);
 
   /// Sends a `POST` request with optional [data] and returns raw response bytes.
@@ -224,10 +220,7 @@ class ApiClient {
         path,
         data: data,
         queryParameters: query,
-        options: Options(
-          method: method,
-          responseType: responseType,
-        ),
+        options: Options(method: method, responseType: responseType),
       );
     } on DioException catch (err) {
       throw _mapDioException(err);

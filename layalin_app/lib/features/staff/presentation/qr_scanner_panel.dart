@@ -27,8 +27,7 @@ class _QrScannerPanelState extends ConsumerState<QrScannerPanel> {
   QrVerifyResult? _result;
   String? _error;
 
-  bool get _supportsCamera =>
-      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  bool get _supportsCamera => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   @override
   void dispose() {
@@ -44,8 +43,7 @@ class _QrScannerPanelState extends ConsumerState<QrScannerPanel> {
       _error = null;
     });
     try {
-      final res =
-          await ref.read(staffRepositoryProvider).verifyQrToken(token);
+      final res = await ref.read(staffRepositoryProvider).verifyQrToken(token);
       if (!mounted) return;
       setState(() {
         _result = res;
@@ -185,9 +183,7 @@ class _QrScannerPanelState extends ConsumerState<QrScannerPanel> {
                             const SizedBox(width: 10),
                             Text(
                               _result!.statusLabel,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
+                              style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(
                                     color: _result!.isAccepted
                                         ? colors.statusApproved

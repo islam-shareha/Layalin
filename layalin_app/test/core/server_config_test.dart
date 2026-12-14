@@ -40,42 +40,51 @@ void main() {
       );
     });
 
-    test('defaultBaseUrl returns 10.0.2.2 for Android and localhost otherwise', () {
-      expect(
-        ServerConfig.defaultBaseUrl(isAndroid: true),
-        equals('http://10.0.2.2:3000'),
-      );
-      expect(
-        ServerConfig.defaultBaseUrl(isAndroid: false),
-        equals('http://localhost:3000'),
-      );
-    });
+    test(
+      'defaultBaseUrl returns 10.0.2.2 for Android and localhost otherwise',
+      () {
+        expect(
+          ServerConfig.defaultBaseUrl(isAndroid: true),
+          equals('http://10.0.2.2:3000'),
+        );
+        expect(
+          ServerConfig.defaultBaseUrl(isAndroid: false),
+          equals('http://localhost:3000'),
+        );
+      },
+    );
 
-    test('persists and reloads normalized baseUrl via SharedPreferences', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+    test(
+      'persists and reloads normalized baseUrl via SharedPreferences',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
 
-      final config = ServerConfig(prefs, isAndroid: false);
-      expect(config.baseUrl, equals('http://localhost:3000'));
+        final config = ServerConfig(prefs, isAndroid: false);
+        expect(config.baseUrl, equals('http://localhost:3000'));
 
-      await config.setBaseUrl('https://portal.layalin.eg:8443/');
-      expect(config.baseUrl, equals('https://portal.layalin.eg:8443'));
+        await config.setBaseUrl('https://portal.layalin.eg:8443/');
+        expect(config.baseUrl, equals('https://portal.layalin.eg:8443'));
 
-      final reloaded = ServerConfig(prefs, isAndroid: false);
-      expect(reloaded.baseUrl, equals('https://portal.layalin.eg:8443'));
-    });
+        final reloaded = ServerConfig(prefs, isAndroid: false);
+        expect(reloaded.baseUrl, equals('https://portal.layalin.eg:8443'));
+      },
+    );
 
-    test('setBaseUrl throws FormatException without overwriting valid URL', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final config = ServerConfig(prefs, isAndroid: true);
+    test(
+      'setBaseUrl throws FormatException without overwriting valid URL',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final config = ServerConfig(prefs, isAndroid: true);
 
-      await config.setBaseUrl('http://192.168.1.25:3000');
-      await expectLater(
-        () => config.setBaseUrl('ftp://invalid-scheme'),
-        throwsA(isA<FormatException>()),
-      );
-      expect(config.baseUrl, equals('http://192.168.1.25:3000'));
-    });
+        await config.setBaseUrl('http://192.168.1.25:3000');
+        await expectLater(
+          () => config.setBaseUrl('ftp://invalid-scheme'),
+          throwsA(isA<FormatException>()),
+        );
+        expect(config.baseUrl, equals('http://192.168.1.25:3000'));
+      },
+    );
   });
 }

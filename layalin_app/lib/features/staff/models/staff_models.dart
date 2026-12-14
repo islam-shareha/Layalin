@@ -49,9 +49,9 @@ class StaffBooking {
     final rawPasses = json['passes'];
     final passes = rawPasses is List
         ? rawPasses
-            .whereType<Map>()
-            .map((e) => GuestPassItem.fromJson(Map<String, dynamic>.from(e)))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map((e) => GuestPassItem.fromJson(Map<String, dynamic>.from(e)))
+              .toList(growable: false)
         : const <GuestPassItem>[];
     final total = _toDouble(json['total_price'] ?? json['totalPrice']);
     final paid = _toDouble(json['paid_amount'] ?? json['paidAmount']);
@@ -61,22 +61,25 @@ class StaffBooking {
 
     return StaffBooking(
       id: _toInt(json['id']),
-      bookingCode: (json['booking_code'] ?? json['bookingCode'] ?? '').toString(),
+      bookingCode: (json['booking_code'] ?? json['bookingCode'] ?? '')
+          .toString(),
       partyTitle: (json['party_title'] ?? json['partyTitle'] ?? '').toString(),
-      requestedDate:
-          (json['requested_date'] ?? json['requestedDate'] ?? '').toString(),
+      requestedDate: (json['requested_date'] ?? json['requestedDate'] ?? '')
+          .toString(),
       guestCount: _toInt(json['guest_count'] ?? json['guestCount']),
       totalPrice: total,
       paidAmount: paid,
       remainingAmount: remaining,
-      depositRequired:
-          _toDouble(json['deposit_required'] ?? json['depositRequired']),
+      depositRequired: _toDouble(
+        json['deposit_required'] ?? json['depositRequired'],
+      ),
       status: (json['status'] ?? 'pending_manager').toString(),
-      managerNote: (json['manager_note'] ?? json['managerNote'] ?? '').toString(),
-      customerName:
-          (json['customer_name'] ?? json['customerName'] ?? '').toString(),
-      customerPhone:
-          (json['customer_phone'] ?? json['customerPhone'] ?? '').toString(),
+      managerNote: (json['manager_note'] ?? json['managerNote'] ?? '')
+          .toString(),
+      customerName: (json['customer_name'] ?? json['customerName'] ?? '')
+          .toString(),
+      customerPhone: (json['customer_phone'] ?? json['customerPhone'] ?? '')
+          .toString(),
       venueName: (json['venue_name'] ?? json['venueName'] ?? '').toString(),
       timeSlot: (json['time_slot'] ?? json['timeSlot'] ?? '').toString(),
       assignedStaffId: json['assigned_staff_id'] == null
@@ -123,9 +126,10 @@ class QrVerifyResult {
     final verdict = (json['verdict'] ?? 'rejected').toString();
     return QrVerifyResult(
       verdict: verdict,
-      statusLabel: (json['statusLabel'] ??
-              (verdict == 'accepted' ? 'ACCEPTED' : 'REJECTED'))
-          .toString(),
+      statusLabel:
+          (json['statusLabel'] ??
+                  (verdict == 'accepted' ? 'ACCEPTED' : 'REJECTED'))
+              .toString(),
       reason: (json['reason'] ?? '').toString(),
       guestName: (json['guestName'] ?? '').toString(),
       partyTitle: (json['partyTitle'] ?? '').toString(),
@@ -442,21 +446,21 @@ class RgCatalog {
     return RgCatalog(
       venues: rawVenues is List
           ? rawVenues
-              .whereType<Map>()
-              .map((e) => RgVenue.fromJson(Map<String, dynamic>.from(e)))
-              .toList(growable: false)
+                .whereType<Map>()
+                .map((e) => RgVenue.fromJson(Map<String, dynamic>.from(e)))
+                .toList(growable: false)
           : const [],
       items: rawItems is List
           ? rawItems
-              .whereType<Map>()
-              .map((e) => RgItem.fromJson(Map<String, dynamic>.from(e)))
-              .toList(growable: false)
+                .whereType<Map>()
+                .map((e) => RgItem.fromJson(Map<String, dynamic>.from(e)))
+                .toList(growable: false)
           : const [],
       packages: rawPkgs is List
           ? rawPkgs
-              .whereType<Map>()
-              .map((e) => RgPackage.fromJson(Map<String, dynamic>.from(e)))
-              .toList(growable: false)
+                .whereType<Map>()
+                .map((e) => RgPackage.fromJson(Map<String, dynamic>.from(e)))
+                .toList(growable: false)
           : const [],
     );
   }
@@ -500,9 +504,9 @@ class RgQuoteResult {
       total: _toDouble(root['total']),
       lines: rawLines is List
           ? rawLines
-              .whereType<Map>()
-              .map((e) => RgQuoteLine.fromJson(Map<String, dynamic>.from(e)))
-              .toList(growable: false)
+                .whereType<Map>()
+                .map((e) => RgQuoteLine.fromJson(Map<String, dynamic>.from(e)))
+                .toList(growable: false)
           : const [],
     );
   }

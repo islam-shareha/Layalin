@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/auth/login_screen.dart';
+import '../../features/auth/presentation/login_screen.dart';
 import '../auth/auth_provider.dart';
 import '../auth/models.dart';
 import '../auth/visibility_provider.dart';
@@ -26,23 +26,22 @@ typedef ManagerScreenBuilder = Widget Function(BuildContext context);
 
 /// Overridable customer portal screen builder (plugged in by Task 5/6).
 final customerScreenBuilderProvider = Provider<CustomerScreenBuilder>(
-  (ref) => (context, panel) => _RolePlaceholderScreen(
-        role: UserRole.customer,
-        panel: panel,
-      ),
+  (ref) =>
+      (context, panel) =>
+          _RolePlaceholderScreen(role: UserRole.customer, panel: panel),
 );
 
 /// Overridable staff portal screen builder (plugged in by Task 7/8).
 final staffScreenBuilderProvider = Provider<StaffScreenBuilder>(
-  (ref) => (context, panel) => _RolePlaceholderScreen(
-        role: UserRole.staff,
-        panel: panel,
-      ),
+  (ref) =>
+      (context, panel) =>
+          _RolePlaceholderScreen(role: UserRole.staff, panel: panel),
 );
 
 /// Overridable manager portal screen builder (plugged in by Task 9).
 final managerScreenBuilderProvider = Provider<ManagerScreenBuilder>(
-  (ref) => (context) => const _RolePlaceholderScreen(role: UserRole.manager),
+  (ref) =>
+      (context) => const _RolePlaceholderScreen(role: UserRole.manager),
 );
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -123,10 +122,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
     },
     routes: [
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/customer',
         builder: (context, state) =>
@@ -134,10 +130,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: ':panel',
-            builder: (context, state) => ref.read(customerScreenBuilderProvider)(
-              context,
-              state.pathParameters['panel'],
-            ),
+            builder: (context, state) => ref.read(
+              customerScreenBuilderProvider,
+            )(context, state.pathParameters['panel']),
           ),
         ],
       ),
@@ -175,10 +170,7 @@ class _RolePlaceholderScreen extends ConsumerWidget {
   final UserRole role;
   final String? panel;
 
-  const _RolePlaceholderScreen({
-    required this.role,
-    this.panel,
-  });
+  const _RolePlaceholderScreen({required this.role, this.panel});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -230,9 +222,7 @@ class _RolePlaceholderScreen extends ConsumerWidget {
                           Text(
                             strings.t('no_enabled_staff_panels'),
                             textAlign: TextAlign.center,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
+                            style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 8),
@@ -274,9 +264,7 @@ class _RolePlaceholderScreen extends ConsumerWidget {
                           const SizedBox(height: 12),
                           Text(
                             portalTitle,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
+                            style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           if (user != null) ...[

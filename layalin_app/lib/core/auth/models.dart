@@ -20,10 +20,10 @@ enum UserRole {
 
   /// Default landing route for this role.
   String get homeRoute => switch (this) {
-        UserRole.customer => '/customer',
-        UserRole.staff => '/staff',
-        UserRole.manager => '/manager',
-      };
+    UserRole.customer => '/customer',
+    UserRole.staff => '/staff',
+    UserRole.manager => '/manager',
+  };
 }
 
 /// Authenticated user profile returned by `/api/auth/me`, `/api/auth/login`, and `/api/auth/register`.
@@ -70,15 +70,15 @@ class AppUser {
 
   /// Serializes this user back to backend-compatible JSON.
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'username': username,
-        'email': email,
-        'full_name': fullName,
-        'phone': phone,
-        'role': role.apiValue,
-        'gender': gender,
-        'avatar_url': avatarUrl,
-      };
+    'id': id,
+    'username': username,
+    'email': email,
+    'full_name': fullName,
+    'phone': phone,
+    'role': role.apiValue,
+    'gender': gender,
+    'avatar_url': avatarUrl,
+  };
 
   /// Returns a copy of this user with updated fields.
   AppUser copyWith({
@@ -119,15 +119,15 @@ class AppUser {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        username,
-        email,
-        fullName,
-        phone,
-        role,
-        gender,
-        avatarUrl,
-      );
+    id,
+    username,
+    email,
+    fullName,
+    phone,
+    role,
+    gender,
+    avatarUrl,
+  );
 }
 
 /// Portal section visibility flags from `GET /api/portal-visibility` (`services/portal-visibility.js`).
@@ -190,10 +190,8 @@ class PortalVisibility {
   });
 
   /// Returns default visibility where every staff and client panel is enabled.
-  factory PortalVisibility.defaults() => const PortalVisibility(
-        staff: defaultStaff,
-        client: defaultClient,
-      );
+  factory PortalVisibility.defaults() =>
+      const PortalVisibility(staff: defaultStaff, client: defaultClient);
 
   /// Parses `{ visibility: { staff: {...}, client: {...} } }` or `{ staff: {...}, client: {...} }`.
   factory PortalVisibility.fromJson(Map<String, dynamic> json) {
@@ -254,9 +252,13 @@ class PortalVisibility {
 
   @override
   int get hashCode => Object.hash(
-        Object.hashAllUnordered(staff.entries.map((e) => Object.hash(e.key, e.value))),
-        Object.hashAllUnordered(client.entries.map((e) => Object.hash(e.key, e.value))),
-      );
+    Object.hashAllUnordered(
+      staff.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+    Object.hashAllUnordered(
+      client.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+  );
 }
 
 /// Response returned by `POST /api/auth/password-reset/request`.

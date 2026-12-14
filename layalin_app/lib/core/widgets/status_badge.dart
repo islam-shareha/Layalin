@@ -4,13 +4,7 @@ import '../l10n/app_strings.dart';
 import '../theme/layalin_theme.dart';
 
 /// Semantic tone used by [StatusBadge].
-enum StatusBadgeTone {
-  approved,
-  review,
-  staff,
-  rejected,
-  neutral,
-}
+enum StatusBadgeTone { approved, review, staff, rejected, neutral }
 
 /// Pill badge displaying localized Layalin status labels with semantic colors.
 class StatusBadge extends StatelessWidget {
@@ -49,24 +43,21 @@ class StatusBadge extends StatelessWidget {
       'active' ||
       'verified' ||
       'done' ||
-      'resolved' =>
-        StatusBadgeTone.approved,
+      'resolved' => StatusBadgeTone.approved,
       'pending_manager' ||
       'pending_review' ||
       'review' ||
       'in_review' ||
       'under_review' ||
       'in_progress' ||
-      'open' =>
-        StatusBadgeTone.review,
+      'open' => StatusBadgeTone.review,
       'pending_staff' ||
       'pending' ||
       'waiting' ||
       'waitlist' ||
       'deposit' ||
       'partial' ||
-      'unpaid' =>
-        StatusBadgeTone.staff,
+      'unpaid' => StatusBadgeTone.staff,
       'rejected' ||
       'cancelled' ||
       'canceled' ||
@@ -74,8 +65,7 @@ class StatusBadge extends StatelessWidget {
       'expired' ||
       'inactive' ||
       'blocked' ||
-      'closed' =>
-        StatusBadgeTone.rejected,
+      'closed' => StatusBadgeTone.rejected,
       _ => StatusBadgeTone.neutral,
     };
   }
@@ -87,7 +77,9 @@ class StatusBadge extends StatelessWidget {
     final key = switch (normalized) {
       'approved' || 'confirmed' => 'status_approved',
       'completed' || 'done' => 'status_completed',
-      'pending_manager' || 'pending_review' || 'review' => 'status_pending_manager',
+      'pending_manager' ||
+      'pending_review' ||
+      'review' => 'status_pending_manager',
       'pending_staff' => 'status_pending_staff',
       'pending' || 'waiting' => 'status_pending',
       'in_progress' => 'status_in_progress',
@@ -116,15 +108,22 @@ class StatusBadge extends StatelessWidget {
     final colors = Theme.of(context).extension<LayalinColors>()!;
     final resolvedTone = tone ?? resolveTone(status);
     final (Color fg, Color bg) = switch (resolvedTone) {
-      StatusBadgeTone.approved => (colors.statusApproved, colors.statusApprovedBg),
+      StatusBadgeTone.approved => (
+        colors.statusApproved,
+        colors.statusApprovedBg,
+      ),
       StatusBadgeTone.review => (colors.statusReview, colors.statusReviewBg),
       StatusBadgeTone.staff => (colors.statusStaff, colors.statusStaffBg),
-      StatusBadgeTone.rejected => (colors.statusRejected, colors.statusRejectedBg),
+      StatusBadgeTone.rejected => (
+        colors.statusRejected,
+        colors.statusRejectedBg,
+      ),
       StatusBadgeTone.neutral => (colors.inkMuted, colors.subtle),
     };
 
-    final displayLabel =
-        (label != null && label!.trim().isNotEmpty) ? label! : resolveLabel(context, status);
+    final displayLabel = (label != null && label!.trim().isNotEmpty)
+        ? label!
+        : resolveLabel(context, status);
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -149,10 +148,10 @@ class StatusBadge extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                    fontSize: compact ? 11 : 12,
-                  ),
+                color: fg,
+                fontWeight: FontWeight.w700,
+                fontSize: compact ? 11 : 12,
+              ),
             ),
           ),
         ],

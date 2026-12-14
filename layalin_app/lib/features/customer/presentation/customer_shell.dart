@@ -103,8 +103,9 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
         body = PartyBookingTab(
           initialEvent: _preselectedEvent,
           onBooked: () => setState(
-            () => _selectedTab =
-                vis.clientEnabled('my_bookings') ? 'my_bookings' : 'events',
+            () => _selectedTab = vis.clientEnabled('my_bookings')
+                ? 'my_bookings'
+                : 'events',
           ),
         );
       case 'tickets':
@@ -118,11 +119,12 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
         body = EventsHomeTab(
           onBookEvent: vis.clientEnabled('booking')
               ? (event) => setState(() {
-                    _preselectedEvent = event;
-                    _selectedTab = 'book';
-                  })
+                  _preselectedEvent = event;
+                  _selectedTab = 'book';
+                })
               : null,
-          onSelectOffer: (vis.clientEnabled('gallery') ||
+          onSelectOffer:
+              (vis.clientEnabled('gallery') ||
                   vis.clientEnabled('party_offers'))
               ? (_) => setState(() => _selectedTab = 'tickets')
               : null,
@@ -134,7 +136,8 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
       destinations: destinations,
       selectedId: activeId,
       onSelect: (id) => setState(() => _selectedTab = id),
-      onRefresh: () => ref.read(visibilityProvider.notifier).refresh(silent: true),
+      onRefresh: () =>
+          ref.read(visibilityProvider.notifier).refresh(silent: true),
       body: body,
     );
   }
