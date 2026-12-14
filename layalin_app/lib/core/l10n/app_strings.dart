@@ -476,6 +476,29 @@ class AppStrings {
     'send_email': (ar: 'إرسال البريد', en: 'Send Email'),
     'email_sent_ok': (ar: 'تم إرسال الرسالة بنجاح.', en: 'Email sent successfully.'),
     'sent_history': (ar: 'سجل الرسائل المرسلة', en: 'Sent History'),
+
+    // Staff CRM, Royal Gate, Tickets Desk & Reports (Task 8)
+    'crm_tasks': (ar: 'مهام المتابعة CRM', en: 'CRM Tasks'),
+    'crm_customers': (ar: 'قاعدة العملاء', en: 'Customers'),
+    'crm_reminders': (ar: 'التذكيرات', en: 'Reminders'),
+    'update_task': (ar: 'تحديث المهمة', en: 'Update Task'),
+    'log_interaction': (ar: 'تسجيل متابعة', en: 'Log Follow-up'),
+    'calculate_quote': (ar: 'حساب عرض السعر', en: 'Calculate Quote'),
+    'confirm_quote_order': (ar: 'تأكيد وحفظ العرض', en: 'Confirm Quote Order'),
+    'quote_pdf': (ar: 'طباعة عرض السعر PDF', en: 'Quote PDF'),
+    'rg_quote_orders_title': (ar: 'سجل عروض رويال جيت', en: 'Royal Gate Quote Orders'),
+    'rg_site_bookings': (ar: 'حجوزات الموقع', en: 'Site Bookings'),
+    'collect_ticket_payment': (ar: 'تحصيل تذاكر (مكتب)', en: 'Collect Desk Tickets'),
+    'pending_ticket_confirmations': (ar: 'تذاكر بانتظار التأكيد', en: 'Pending Confirmations'),
+    'confirm_payment': (ar: 'تأكيد الدفع', en: 'Confirm Payment'),
+    'payment_reference': (ar: 'رقم المرجع البنكي / التحويل', en: 'Bank / Transfer Reference'),
+    'method_cash': (ar: 'نقدي (كاش)', en: 'Cash'),
+    'my_sales': (ar: 'مبيعاتي الشهرية', en: 'My Monthly Sales'),
+    'collected_amount': (ar: 'المحصل', en: 'Collected'),
+    'outstanding_amount': (ar: 'المتبقي', en: 'Outstanding'),
+    'monthly_target': (ar: 'التارجت الشهري', en: 'Monthly Target'),
+    'export_attendance_pdf': (ar: 'تصدير الحضور PDF', en: 'Attendance PDF'),
+    'export_attendance_csv': (ar: 'تصدير الحضور CSV', en: 'Attendance CSV'),
   };
 }
 

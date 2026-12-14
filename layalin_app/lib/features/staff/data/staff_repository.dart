@@ -271,6 +271,222 @@ class StaffRepository {
       },
     );
   }
+
+  // ---- Task 8: CRM, Royal Gate, Tickets Desk & Staff Reports ----
+
+  Future<List<CrmTask>> getCrmTasks({String? status}) async {
+    final res = await _api.getJson(
+      '/api/crm/tasks',
+      query: <String, dynamic>{
+        if (status != null && status != 'all') 'status': status,
+      },
+    );
+    final raw = res['tasks'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => CrmTask.fromJson(Map<String, dynamic>.from(e)))
+        .toList(growable: false);
+  }
+
+  Future<CrmTask> updateCrmTaskAsStaff({
+    required int taskId,
+    required String status,
+    String? lastComment,
+    int? meetingsCount,
+  }) async {
+    final cleanStatus = status.trim().toLowerCase();
+    if (!kValidCrmStatuses.contains(cleanStatus)) {
+      throw FormatException('Invalid CRM status: $status');
+    }
+    final res = await _api.patchJson(
+      '/api/crm/tasks/$taskId/staff-update',
+      data: <String, dynamic>{
+        'status': cleanStatus,
+        if (lastComment != null) 'lastComment': lastComment.trim(),
+        'meetingsCount': ?meetingsCount,
+      },
+    );
+    return CrmTask.fromJson(
+      Map<String, dynamic>.from((res['task'] ?? {}) as Map),
+    );
+  }
+
+  Future<List<CrmCustomer>> getCrmCustomers({String query = ''}) async {
+    final res = await _api.getJson(
+      '/api/crm/customers',
+      query: <String, dynamic>{
+        if (query.trim().isNotEmpty) 'q': query.trim(),
+      },
+    );
+    final raw = res['customers'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => CrmCustomer.fromJson(Map<String, dynamic>.from(e)))
+        .toList(growable: false);
+  }
+
+  Future<void> logCrmInteraction({
+    required int customerId,
+    required String summary,
+    String kind = 'call',
+  }) async {
+    await _api.postJson(
+      '/api/crm/customers/$customerId/interactions',
+      data: <String, dynamic>{
+        'kind': kind,
+        'summary': summary.trim(),
+      },
+    );
+  }
+
+  Future<({List<CrmReminder> due, List<CrmReminder> upcoming})>
+      getCrmReminders() async {
+    final res = await _api.getJson('/api/crm/reminders');
+    final rawDue = res['due'];
+    final rawUp = res['upcoming'];
+    return (
+      due: rawDue is List
+          ? rawDue
+              .whereType<Map>()
+              .map((e) => CrmReminder.fromJson(Map<String, dynamic>.from(e)))
+              .toList(growable: false)
+          : const <CrmReminder>[],
+      upcoming: rawUp is List
+          ? rawUp
+              .whereType<Map>()
+              .map((e) => CrmReminder.fromJson(Map<String, dynamic>.from(e)))
+              .toList(growable: false)
+          : const <CrmReminder>[],
+    );
+  }
+
+  Future<void> markReminderStatus(int id, String status) async {
+    await _api.patchJson(
+      '/api/crm/reminders/$id',
+      data: <String, dynamic>{'status': status},
+    );
+  }
+
+  Future<RgCatalog> getRgCatalog() async {
+    final res = await _api.getJson('/api/rg/catalog');
+    return RgCatalog.fromJson(res);
+  }
+
+  Future<RgQuoteResult> calculateRgQuote(Map<String, dynamic> payload) async {
+    final res = await _api.postJson('/api/rg/quote', data: payload);
+    return RgQuoteResult.fromJson(res);
+  }
+
+  Future<RgQuoteOrder> confirmRgQuoteOrder(Map<String, dynamic> payload) async {
+    final res = await _api.postJson('/api/rg/quote-orders', data: payload);
+    return RgQuoteOrder.fromJson(
+      Map<String, dynamic>.from((res['order'] ?? {}) as Map),
+    );
+  }
+
+  Future<List<RgQuoteOrder>> getRgQuoteOrders() async {
+    final res = await _api.getJson('/api/rg/quote-orders');
+    final raw = res['orders'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => RgQuoteOrder.fromJson(Map<String, dynamic>.from(e)))
+        .toList(growable: false);
+  }
+
+  Future<List<RgSiteBooking>> getRgSiteBookings({String type = 'all'}) async {
+    final res = await _api.getJson(
+      '/api/rg/site-bookings',
+      query: {'type': type},
+    );
+    final raw = res['bookings'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => RgSiteBooking.fromJson(Map<String, dynamic>.from(e)))
+        .toList(growable: false);
+  }
+
+  Future<UpcomingTicketsCatalog> getUpcomingTicketEvents() async {
+    final res = await _api.getJson('/api/tickets/upcoming');
+    final raw = res['events'];
+    return UpcomingTicketsCatalog(
+      events: raw is List
+          ? raw
+              .whereType<Map>()
+              .map(
+                (e) => TicketEventOption.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .toList(growable: false)
+          : const [],
+      settings: TicketSettings.fromJson(res),
+    );
+  }
+
+  Future<List<CrmCustomer>> getTicketCustomers({String query = ''}) async {
+    final res = await _api.getJson(
+      '/api/tickets/customers',
+      query: <String, dynamic>{
+        if (query.trim().isNotEmpty) 'q': query.trim(),
+      },
+    );
+    final raw = res['customers'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => CrmCustomer.fromJson(Map<String, dynamic>.from(e)))
+        .toList(growable: false);
+  }
+
+  Future<List<GuestPassItem>> collectDeskTickets(
+    DeskTicketCollectPayload payload,
+  ) async {
+    final method = payload.method.trim().toLowerCase();
+    if (method == 'paymob' ||
+        (method != 'fawry' && method != 'instapay' && method != 'cash')) {
+      throw FormatException('Unsupported desk ticket method: ${payload.method}');
+    }
+    final res = await _api.postJson(
+      '/api/tickets/collect',
+      data: payload.toJson(),
+    );
+    final raw = res['passes'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => GuestPassItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList(growable: false);
+  }
+
+  Future<List<PendingDeskTicket>> getPendingDeskTickets() async {
+    final res = await _api.getJson('/api/tickets/pending');
+    final raw = res['tickets'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => PendingDeskTicket.fromJson(Map<String, dynamic>.from(e)))
+        .toList(growable: false);
+  }
+
+  Future<void> confirmPendingTicket({
+    required int bookingId,
+    required String reference,
+  }) async {
+    await _api.postJson(
+      '/api/tickets/$bookingId/confirm',
+      data: <String, dynamic>{'reference': reference.trim()},
+    );
+  }
+
+  Future<StaffDashboardMe> getMyDashboard({String? month}) async {
+    final res = await _api.getJson(
+      '/api/dashboard/me',
+      query: <String, dynamic>{'month': ?month},
+    );
+    return StaffDashboardMe.fromJson(res);
+  }
 }
 
 /// Global Riverpod provider for [StaffRepository].
