@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:layalin_app/core/l10n/app_strings.dart';
 import 'package:layalin_app/core/l10n/locale_provider.dart';
 import 'package:layalin_app/core/network/providers.dart';
@@ -104,13 +105,60 @@ void main() {
   testWidgets('buildLayalinTheme works offline without explicit fontFamily', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildLayalinTheme(Brightness.dark),
-        home: const Scaffold(body: Text('Layalin')),
-      ),
+    final prevAllow = GoogleFonts.config.allowRuntimeFetching;
+    GoogleFonts.config.allowRuntimeFetching = false;
+    try {
+      final theme = buildLayalinTheme(Brightness.dark);
+      expect(theme.textTheme.bodyMedium?.fontFamily, equals('Cairo'));
+      expect(theme.textTheme.bodyMedium?.fontFamilyFallback, contains('Tajawal'));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const Scaffold(body: Text('Layalin')),
+        ),
+      );
+
+      expect(find.text('Layalin'), findsOneWidget);
+    } finally {
+      GoogleFonts.config.allowRuntimeFetching = prevAllow;
+    }
+  });
+
+  test('buildLayalinTheme binds per-weight Cairo fontFamily across text and buttons', () {
+    String resolveMockCairo({FontWeight? fontWeight, FontStyle? fontStyle}) {
+      return switch (fontWeight) {
+        FontWeight.w600 => 'Cairo_600',
+        FontWeight.w700 => 'Cairo_700',
+        FontWeight.w500 => 'Cairo_500',
+        _ => 'Cairo_regular',
+      };
+    }
+
+    final theme = buildLayalinTheme(
+      Brightness.dark,
+      fontFamilyResolver: resolveMockCairo,
     );
 
-    expect(find.text('Layalin'), findsOneWidget);
+    expect(theme.textTheme.bodyMedium?.fontFamily, equals('Cairo_regular'));
+    expect(theme.textTheme.bodyMedium?.fontFamilyFallback, contains('Tajawal'));
+    expect(theme.textTheme.titleMedium?.fontFamily, equals('Cairo_500'));
+    expect(theme.appBarTheme.titleTextStyle?.fontFamily, equals('Cairo_700'));
+    expect(
+      theme.elevatedButtonTheme.style?.textStyle?.resolve({})?.fontFamily,
+      equals('Cairo_700'),
+    );
+    expect(
+      theme.filledButtonTheme.style?.textStyle?.resolve({})?.fontFamily,
+      equals('Cairo_700'),
+    );
+    expect(
+      theme.outlinedButtonTheme.style?.textStyle?.resolve({})?.fontFamily,
+      equals('Cairo_600'),
+    );
+    expect(
+      theme.textButtonTheme.style?.textStyle?.resolve({})?.fontFamily,
+      equals('Cairo_600'),
+    );
   });
 }

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -204,41 +204,91 @@ const List<String> _fallbackFonts = <String>[
   'sans-serif',
 ];
 
+/// Signature for resolving a font family for a given weight and style.
+typedef CairoFontFamilyResolver = String? Function({
+  FontWeight? fontWeight,
+  FontStyle? fontStyle,
+});
+
 /// Builds Layalin's [ThemeData] for [brightness] using tokens from `MASTER.md`.
 ///
 /// Pass [fontFamily] (e.g. `'Cairo'`) to skip runtime `google_fonts` fetching;
 /// when running under `flutter test`, network font fetching is automatically
 /// bypassed so widget tests stay reliable offline.
-ThemeData buildLayalinTheme(Brightness brightness, {String? fontFamily}) {
+ThemeData buildLayalinTheme(
+  Brightness brightness, {
+  String? fontFamily,
+  @visibleForTesting CairoFontFamilyResolver? fontFamilyResolver,
+}) {
   final isDark = brightness == Brightness.dark;
   final colors = isDark ? LayalinColors.dark : LayalinColors.light;
 
-  final baseTextTheme = isDark
-      ? ThemeData.dark(useMaterial3: true).textTheme
-      : ThemeData.light(useMaterial3: true).textTheme;
+  final typography = Typography.material2021();
+  final baseTextTheme = typography.englishLike.merge(
+    isDark ? typography.white : typography.black,
+  );
 
-  final useStaticFont = fontFamily != null ||
-      _isRunningInTest ||
-      !GoogleFonts.config.allowRuntimeFetching;
+  final useStaticFont = fontFamilyResolver == null &&
+      (fontFamily != null ||
+          _isRunningInTest ||
+          !GoogleFonts.config.allowRuntimeFetching);
 
-  final String resolvedFontFamily;
-  if (useStaticFont) {
-    resolvedFontFamily =
-        (fontFamily != null && fontFamily.trim().isNotEmpty) ? fontFamily : 'Cairo';
-  } else {
-    // google_fonts 9.x exports material_ui TextTheme, so extract the fontFamily
-    // string from GoogleFonts.cairo() and apply it to Flutter's TextTheme.
-    GoogleFonts.cairo(fontWeight: FontWeight.w600);
-    GoogleFonts.cairo(fontWeight: FontWeight.w700);
-    resolvedFontFamily = GoogleFonts.cairo().fontFamily ?? 'Cairo';
+  final staticFontFamily =
+      (fontFamily != null && fontFamily.trim().isNotEmpty) ? fontFamily : 'Cairo';
+
+  final CairoFontFamilyResolver resolveFamily = fontFamilyResolver ??
+      (useStaticFont
+          ? ({FontWeight? fontWeight, FontStyle? fontStyle}) => staticFontFamily
+          : ({FontWeight? fontWeight, FontStyle? fontStyle}) =>
+              GoogleFonts.cairo(
+                fontWeight: fontWeight,
+                fontStyle: fontStyle,
+              ).fontFamily);
+
+  TextStyle? resolveStyle(
+    TextStyle? style, {
+    Color? color,
+    FontWeight? fontWeight,
+  }) {
+    if (style == null && color == null && fontWeight == null) return null;
+    final base = style ?? const TextStyle();
+    final effectiveWeight = fontWeight ?? base.fontWeight;
+    final resolvedFamily = resolveFamily(
+          fontWeight: effectiveWeight,
+          fontStyle: base.fontStyle,
+        ) ??
+        'Cairo';
+    return base.copyWith(
+      fontFamily: resolvedFamily,
+      fontFamilyFallback: _fallbackFonts,
+      color: color ?? base.color,
+      fontWeight: effectiveWeight,
+    );
   }
 
-  final textTheme = baseTextTheme.apply(
-    fontFamily: resolvedFontFamily,
-    fontFamilyFallback: _fallbackFonts,
-    bodyColor: colors.inkPrimary,
-    displayColor: colors.inkPrimary,
+  final textTheme = TextTheme(
+    displayLarge: resolveStyle(baseTextTheme.displayLarge, color: colors.inkPrimary),
+    displayMedium:
+        resolveStyle(baseTextTheme.displayMedium, color: colors.inkPrimary),
+    displaySmall: resolveStyle(baseTextTheme.displaySmall, color: colors.inkPrimary),
+    headlineLarge:
+        resolveStyle(baseTextTheme.headlineLarge, color: colors.inkPrimary),
+    headlineMedium:
+        resolveStyle(baseTextTheme.headlineMedium, color: colors.inkPrimary),
+    headlineSmall:
+        resolveStyle(baseTextTheme.headlineSmall, color: colors.inkPrimary),
+    titleLarge: resolveStyle(baseTextTheme.titleLarge, color: colors.inkPrimary),
+    titleMedium: resolveStyle(baseTextTheme.titleMedium, color: colors.inkPrimary),
+    titleSmall: resolveStyle(baseTextTheme.titleSmall, color: colors.inkPrimary),
+    bodyLarge: resolveStyle(baseTextTheme.bodyLarge, color: colors.inkPrimary),
+    bodyMedium: resolveStyle(baseTextTheme.bodyMedium, color: colors.inkPrimary),
+    bodySmall: resolveStyle(baseTextTheme.bodySmall, color: colors.inkPrimary),
+    labelLarge: resolveStyle(baseTextTheme.labelLarge, color: colors.inkPrimary),
+    labelMedium: resolveStyle(baseTextTheme.labelMedium, color: colors.inkPrimary),
+    labelSmall: resolveStyle(baseTextTheme.labelSmall, color: colors.inkPrimary),
   );
+
+  final defaultFontFamily = resolveFamily() ?? 'Cairo';
 
   final colorScheme = ColorScheme(
     brightness: brightness,
@@ -268,7 +318,7 @@ ThemeData buildLayalinTheme(Brightness brightness, {String? fontFamily}) {
     useMaterial3: true,
     brightness: brightness,
     colorScheme: colorScheme,
-    fontFamily: resolvedFontFamily,
+    fontFamily: defaultFontFamily,
     fontFamilyFallback: _fallbackFonts,
     textTheme: textTheme,
     scaffoldBackgroundColor: colors.canvas,
@@ -281,7 +331,8 @@ ThemeData buildLayalinTheme(Brightness brightness, {String? fontFamily}) {
       elevation: 0,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
-      titleTextStyle: textTheme.titleLarge?.copyWith(
+      titleTextStyle: resolveStyle(
+        textTheme.titleLarge,
         color: colors.inkPrimary,
         fontWeight: FontWeight.w700,
       ),
@@ -323,7 +374,10 @@ ThemeData buildLayalinTheme(Brightness brightness, {String? fontFamily}) {
         foregroundColor: Colors.white,
         minimumSize: const Size(44, 44),
         shape: RoundedRectangleBorder(borderRadius: borderRadius),
-        textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+        textStyle: resolveStyle(
+          textTheme.labelLarge,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -332,6 +386,10 @@ ThemeData buildLayalinTheme(Brightness brightness, {String? fontFamily}) {
         foregroundColor: Colors.white,
         minimumSize: const Size(44, 44),
         shape: RoundedRectangleBorder(borderRadius: borderRadius),
+        textStyle: resolveStyle(
+          textTheme.labelLarge,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -340,12 +398,20 @@ ThemeData buildLayalinTheme(Brightness brightness, {String? fontFamily}) {
         minimumSize: const Size(44, 44),
         side: BorderSide(color: colors.borderStrong),
         shape: RoundedRectangleBorder(borderRadius: borderRadius),
+        textStyle: resolveStyle(
+          textTheme.labelLarge,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: colors.accentBright,
         minimumSize: const Size(44, 44),
+        textStyle: resolveStyle(
+          textTheme.labelLarge,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     chipTheme: ChipThemeData(
