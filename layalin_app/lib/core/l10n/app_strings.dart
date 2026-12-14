@@ -198,6 +198,96 @@ class AppStrings {
     ),
     'server_settings': (ar: 'إعدادات السيرفر', en: 'Server Settings'),
     'server_url': (ar: 'رابط السيرفر', en: 'Server URL'),
+    'server_url_hint': (
+      ar: 'مثال: http://localhost:3000 أو https://layalin.example.com',
+      en: 'e.g. http://localhost:3000 or https://layalin.example.com',
+    ),
+    'invalid_server_url': (
+      ar: 'يرجى إدخال رابط http أو https صالح بدون مسافات.',
+      en: 'Enter a valid http or https URL without spaces.',
+    ),
+    'server_url_saved': (
+      ar: 'تم حفظ رابط السيرفر.',
+      en: 'Server URL saved.',
+    ),
+    'reset_default': (ar: 'الوضع الافتراضي', en: 'Reset Default'),
+
+    // Auth screens & dialogs
+    'login_subtitle': (
+      ar: 'سجّل الدخول لحجز حفلاتك ومتابعة طلباتك بسهولة.',
+      en: 'Sign in to book events and manage your requests.',
+    ),
+    'identifier_required': (
+      ar: 'أدخل اسم المستخدم أو البريد الإلكتروني أو رقم الموبايل.',
+      en: 'Enter your username, email, or mobile number.',
+    ),
+    'password_required': (
+      ar: 'أدخل كلمة السر.',
+      en: 'Enter your password.',
+    ),
+    'no_account_prompt': (
+      ar: 'ليس لديك حساب؟',
+      en: "Don't have an account?",
+    ),
+    'already_have_account': (
+      ar: 'لديك حساب بالفعل؟',
+      en: 'Already have an account?',
+    ),
+    'password_reset_step1_hint': (
+      ar: 'أدخل بريدك الإلكتروني المسجل لإرسال رمز التحقق.',
+      en: 'Enter your registered email address to receive a verification code.',
+    ),
+    'password_reset_step2_hint': (
+      ar: 'أدخل الرمز المكون من 6 أرقام وكلمة السر الجديدة.',
+      en: 'Enter the 6-digit code and your new password.',
+    ),
+    'send_reset_code': (ar: 'إرسال رمز التحقق', en: 'Send Verification Code'),
+    'verification_code': (ar: 'رمز التحقق (6 أرقام)', en: 'Verification Code (6 digits)'),
+    'verification_code_hint': (ar: '000000', en: '000000'),
+    'invalid_verification_code': (
+      ar: 'أدخل رمز التحقق المكون من 6 أرقام.',
+      en: 'Enter the 6-digit verification code.',
+    ),
+    'new_password': (ar: 'كلمة السر الجديدة', en: 'New Password'),
+    'dev_code_label': (
+      ar: 'رمز الاختبار المحلي: {code}',
+      en: 'Dev verification code: {code}',
+    ),
+    'use_dev_code': (ar: 'استخدام الرمز', en: 'Use Code'),
+    'password_reset_success': (
+      ar: 'تم تغيير كلمة السر بنجاح. يمكنك تسجيل الدخول الآن.',
+      en: 'Password updated successfully. You can sign in now.',
+    ),
+    'avatar_optional': (
+      ar: 'صورة شخصية (اختياري - حد أقصى 6 ميجابايت)',
+      en: 'Profile photo (optional - max 6 MB)',
+    ),
+    'pick_photo': (ar: 'اختيار صورة', en: 'Choose Photo'),
+    'remove_photo': (ar: 'إزالة الصورة', en: 'Remove Photo'),
+    'avatar_too_large': (
+      ar: 'حجم الصورة يجب ألا يتجاوز 6 ميجابايت.',
+      en: 'Image size must not exceed 6 MB.',
+    ),
+    'avatar_pick_failed': (
+      ar: 'تعذر اختيار الصورة على هذا الجهاز.',
+      en: 'Unable to pick an image on this device.',
+    ),
+    'gender_optional': (ar: 'النوع (اختياري)', en: 'Gender (optional)'),
+    'unspecified': (ar: 'غير محدد', en: 'Unspecified'),
+
+    // Role router placeholders & empty states
+    'no_enabled_staff_panels': (
+      ar: 'لا توجد أقسام متاحة حالياً',
+      en: 'No sections currently available',
+    ),
+    'no_enabled_staff_panels_hint': (
+      ar: 'تم إيقاف جميع أقسام بوابة الموظفين مؤقتاً بقرار الإدارة. تواصل مع المدير أو حدّث الصفحة.',
+      en: 'All staff portal sections are temporarily disabled by management. Contact your manager or refresh.',
+    ),
+    'active_panel': (ar: 'القسم الحالي: {panel}', en: 'Active section: {panel}'),
+    'role_customer': (ar: 'عميل', en: 'Customer'),
+    'role_staff': (ar: 'موظف', en: 'Staff'),
+    'role_manager': (ar: 'مدير', en: 'Manager'),
   };
 }
 
