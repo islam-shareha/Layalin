@@ -441,6 +441,41 @@ class AppStrings {
     'review_party_type': (ar: 'نوع المناسبة (اختياري)', en: 'Event type (optional)'),
     'submit_review': (ar: 'إرسال التقييم', en: 'Submit Review'),
     'average_rating': (ar: 'متوسط التقييم: {rating} ({count})', en: 'Average: {rating} ({count})'),
+
+    // Staff portal core & operations (Tasks 7-8)
+    'staff_bookings': (ar: 'الحجوزات', en: 'Bookings'),
+    'staff_qr': (ar: 'فحص QR', en: 'QR Check-in'),
+    'staff_offers': (ar: 'عروض الحفلات', en: 'Party Offers'),
+    'staff_crm': (ar: 'العملاء CRM', en: 'CRM'),
+    'staff_quotes': (ar: 'عروض رويال جيت', en: 'Royal Gate Quotes'),
+    'staff_quote_orders': (ar: 'طلبات العروض', en: 'Quote Orders'),
+    'staff_notifications': (ar: 'الإشعارات', en: 'Notifications'),
+    'staff_email': (ar: 'البريد الإلكتروني', en: 'Email Center'),
+    'staff_tickets': (ar: 'مكتب التذاكر', en: 'Tickets Desk'),
+    'approve': (ar: 'موافقة', en: 'Approve'),
+    'reject': (ar: 'رفض', en: 'Reject'),
+    'rejection_reason': (ar: 'سبب الرفض (مطلوب)', en: 'Rejection reason (required)'),
+    'issue_passes': (ar: 'إصدار تصاريح QR', en: 'Issue QR Passes'),
+    'guest_names_hint': (
+      ar: 'أسماء المدعوين (اسم في كل سطر)',
+      en: 'Guest names (one per line)',
+    ),
+    'qr_manual_label': (
+      ar: 'أدخل أو امسح رمز QR (كاميرا / USB)',
+      en: 'Enter or scan QR token (Camera / USB)',
+    ),
+    'verify_qr': (ar: 'تحقق من التذكرة', en: 'Verify Pass'),
+    'toggle_camera_scanner': (ar: 'تشغيل/إيقاف الكاميرا', en: 'Toggle Camera Scanner'),
+    'new_party_offer': (ar: 'إضافة عرض حفلة', en: 'New Party Offer'),
+    'venue_name': (ar: 'اسم القاعة / المكان', en: 'Venue Name'),
+    'ticket_price': (ar: 'سعر التذكرة', en: 'Ticket Price'),
+    'ticket_limit': (ar: 'حد التذاكر', en: 'Ticket Limit'),
+    'email_recipient': (ar: 'البريد الإلكتروني للمستلم', en: 'Recipient Email'),
+    'email_subject': (ar: 'عنوان الرسالة', en: 'Subject'),
+    'email_body': (ar: 'نص الرسالة', en: 'Message Body'),
+    'send_email': (ar: 'إرسال البريد', en: 'Send Email'),
+    'email_sent_ok': (ar: 'تم إرسال الرسالة بنجاح.', en: 'Email sent successfully.'),
+    'sent_history': (ar: 'سجل الرسائل المرسلة', en: 'Sent History'),
   };
 }
 
