@@ -292,6 +292,48 @@ class AppStrings {
     'role_customer': (ar: 'عميل', en: 'Customer'),
     'role_staff': (ar: 'موظف', en: 'Staff'),
     'role_manager': (ar: 'مدير', en: 'Manager'),
+
+    // Adaptive shell & shared UI widgets
+    'toggle_sidebar': (ar: 'تبديل القائمة الجانبية', en: 'Toggle Navigation'),
+    'no_destinations_title': (
+      ar: 'لا توجد أقسام متاحة',
+      en: 'No sections available',
+    ),
+    'no_destinations_subtitle': (
+      ar: 'تواصل مع الإدارة أو حدّث الصلاحيات.',
+      en: 'Contact management or refresh permissions.',
+    ),
+    'account': (ar: 'الحساب', en: 'Account'),
+    'avatar_menu': (ar: 'صورة الحساب', en: 'Profile Photo'),
+    'avatar_updated': (
+      ar: 'تم تحديث الصورة الشخصية.',
+      en: 'Profile photo updated.',
+    ),
+    'avatar_removed': (
+      ar: 'تمت إزالة الصورة الشخصية.',
+      en: 'Profile photo removed.',
+    ),
+    'avatar_update_failed': (
+      ar: 'تعذر تحديث الصورة الشخصية.',
+      en: 'Failed to update profile photo.',
+    ),
+    'download_pdf': (ar: 'تحميل PDF', en: 'Download PDF'),
+    'pdf_ready': (ar: 'تم تجهيز الملف.', en: 'File ready.'),
+    'pdf_error': (ar: 'تعذر تحميل الملف.', en: 'Unable to download file.'),
+    'empty_title': (ar: 'لا توجد بيانات', en: 'No data found'),
+    'status_pending': (ar: 'قيد الانتظار', en: 'Pending'),
+    'status_pending_staff': (
+      ar: 'بانتظار مراجعة الموظف',
+      en: 'Pending Staff Review',
+    ),
+    'status_in_progress': (ar: 'قيد التنفيذ', en: 'In Progress'),
+    'status_paid': (ar: 'مدفوع', en: 'Paid'),
+    'status_unpaid': (ar: 'غير مدفوع', en: 'Unpaid'),
+    'status_open': (ar: 'مفتوح', en: 'Open'),
+    'status_closed': (ar: 'مغلق', en: 'Closed'),
+    'status_active': (ar: 'نشط', en: 'Active'),
+    'status_inactive': (ar: 'غير نشط', en: 'Inactive'),
+    'status_verified': (ar: 'تم التحقق', en: 'Verified'),
   };
 }
 
