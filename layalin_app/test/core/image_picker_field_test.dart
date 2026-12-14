@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:layalin_app/core/l10n/app_strings.dart';
 import 'package:layalin_app/core/theme/layalin_theme.dart';
@@ -124,5 +124,133 @@ void main() {
 
     expect(latestValue, isNull);
     expect(find.byKey(const ValueKey('image_picker_error')), findsOneWidget);
+  });
+
+  group('ImagePickerField fallback gating', () {
+    test(
+      'surfaces mobile PlatformException and MissingPluginException without launching fallback',
+      () async {
+        var fallbackCalls = 0;
+
+        await expectLater(
+          () => ImagePickerField.pickImageWithFallback(
+            primaryPicker: () => throw PlatformException(
+              code: 'photo_access_denied',
+              message: 'Permission denied',
+            ),
+            fallbackPicker: () async {
+              fallbackCalls++;
+              return (bytes: validPng, ext: 'png');
+            },
+            isDesktop: false,
+          ),
+          throwsA(isA<PlatformException>()),
+        );
+        expect(fallbackCalls, equals(0));
+
+        await expectLater(
+          () => ImagePickerField.pickImageWithFallback(
+            primaryPicker: () => throw MissingPluginException('not registered'),
+            fallbackPicker: () async {
+              fallbackCalls++;
+              return (bytes: validPng, ext: 'png');
+            },
+            isDesktop: false,
+          ),
+          throwsA(isA<MissingPluginException>()),
+        );
+        expect(fallbackCalls, equals(0));
+      },
+    );
+
+    test(
+      'falls back to FilePicker on desktop MissingPluginException / UnimplementedError but surfaces PlatformException',
+      () async {
+        var fallbackCalls = 0;
+
+        final fromMissingPlugin = await ImagePickerField.pickImageWithFallback(
+          primaryPicker: () => throw MissingPluginException('desktop stub'),
+          fallbackPicker: () async {
+            fallbackCalls++;
+            return (bytes: validPng, ext: 'png');
+          },
+          isDesktop: true,
+        );
+        expect(fallbackCalls, equals(1));
+        expect(fromMissingPlugin?.ext, equals('png'));
+        expect(fromMissingPlugin?.bytes, equals(validPng));
+
+        final fromUnimplemented = await ImagePickerField.pickImageWithFallback(
+          primaryPicker: () => throw UnimplementedError('no desktop picker'),
+          fallbackPicker: () async {
+            fallbackCalls++;
+            return (bytes: validJpeg, ext: 'jpg');
+          },
+          isDesktop: true,
+        );
+        expect(fallbackCalls, equals(2));
+        expect(fromUnimplemented?.ext, equals('jpg'));
+
+        await expectLater(
+          () => ImagePickerField.pickImageWithFallback(
+            primaryPicker: () => throw PlatformException(
+              code: 'read_failed',
+              message: 'Corrupt file',
+            ),
+            fallbackPicker: () async {
+              fallbackCalls++;
+              return (bytes: validPng, ext: 'png');
+            },
+            isDesktop: true,
+          ),
+          throwsA(isA<PlatformException>()),
+        );
+        expect(fallbackCalls, equals(2));
+      },
+    );
+
+    testWidgets(
+      'ImagePickerField surfaces error when mobile picker throws instead of falling back',
+      (tester) async {
+        String? latestValue;
+        var fallbackCalls = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildLayalinTheme(Brightness.dark, fontFamily: 'Cairo'),
+            locale: const Locale('en'),
+            supportedLocales: AppStrings.supportedLocales,
+            localizationsDelegates: AppStrings.localizationsDelegates,
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: ImagePickerField(
+                  onChanged: (value) => latestValue = value,
+                  picker: () => ImagePickerField.pickImageWithFallback(
+                    primaryPicker: () => throw PlatformException(
+                      code: 'photo_access_denied',
+                      message: 'Permission denied',
+                    ),
+                    fallbackPicker: () async {
+                      fallbackCalls++;
+                      return (bytes: validPng, ext: 'png');
+                    },
+                    isDesktop: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('image_picker_pick_button')));
+        await tester.pumpAndSettle();
+
+        expect(fallbackCalls, equals(0));
+        expect(latestValue, isNull);
+        expect(find.byKey(const ValueKey('image_picker_error')), findsOneWidget);
+      },
+    );
   });
 }

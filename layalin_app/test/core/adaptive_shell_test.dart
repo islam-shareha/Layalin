@@ -400,6 +400,7 @@ void main() {
 
   testWidgets(
     'Shared widgets KpiCard, StatusBadge, AsyncStateView, and PdfDownloadButton work',
+    timeout: const Timeout(Duration(seconds: 10)),
     (tester) async {
       final tempDir = await tester.runAsync(
         () => Directory.systemTemp.createTemp('layalin_pdf_test_'),
@@ -503,6 +504,119 @@ void main() {
         () async => utf8.decode(await downloadedFile!.readAsBytes()),
       );
       expect(downloadedText, equals('%PDF-1.4\n%Layalin'));
+    },
+  );
+
+  testWidgets(
+    'AdaptiveShell caches decoded data:image avatar MemoryImage identity across rebuilds',
+    (tester) async {
+      final dataUrl = 'data:image/png;base64,${base64Encode(_validPng)}';
+      final userWithAvatar = AppUser(
+        id: 42,
+        username: 'avatar_user',
+        email: 'avatar@layalin.com',
+        fullName: 'Layalin User',
+        phone: '01001234567',
+        role: UserRole.staff,
+        avatarUrl: dataUrl,
+      );
+      final adapter = authenticatedAdapter(user: userWithAvatar);
+      final container = await createContainer(adapter);
+      addTearDown(container.dispose);
+
+      var selected = 'bookings';
+
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        wrapWithApp(
+          container,
+          StatefulBuilder(
+            builder: (context, setState) {
+              return AdaptiveShell(
+                title: 'Portal',
+                destinations: sampleDestinations,
+                selectedId: selected,
+                onSelect: (id) => setState(() => selected = id),
+                body: Center(child: Text('Body:$selected')),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final topBarAvatarFinder = find.descendant(
+        of: find.byKey(const ValueKey('shell_avatar_menu')),
+        matching: find.byType(CircleAvatar),
+      );
+      expect(topBarAvatarFinder, findsOneWidget);
+
+      final initialProvider =
+          tester.widget<CircleAvatar>(topBarAvatarFinder).backgroundImage;
+      expect(initialProvider, isA<MemoryImage>());
+
+      // Trigger rebuilds via destination change, rail toggle, theme, and locale.
+      await tester.tap(find.text('QR Check-in'));
+      await tester.pumpAndSettle();
+      expect(
+        identical(
+          tester.widget<CircleAvatar>(topBarAvatarFinder).backgroundImage,
+          initialProvider,
+        ),
+        isTrue,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('shell_rail_toggle')));
+      await tester.pumpAndSettle();
+      expect(
+        identical(
+          tester.widget<CircleAvatar>(topBarAvatarFinder).backgroundImage,
+          initialProvider,
+        ),
+        isTrue,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('shell_theme_toggle')));
+      await tester.pumpAndSettle();
+      expect(
+        identical(
+          tester.widget<CircleAvatar>(topBarAvatarFinder).backgroundImage,
+          initialProvider,
+        ),
+        isTrue,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('shell_lang_toggle')));
+      await tester.pumpAndSettle();
+      expect(
+        identical(
+          tester.widget<CircleAvatar>(topBarAvatarFinder).backgroundImage,
+          initialProvider,
+        ),
+        isTrue,
+      );
+
+      // Switch to mobile width and open Drawer; drawer avatar should reuse the cached MemoryImage.
+      tester.view.physicalSize = const Size(375, 812);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
+
+      final drawerAvatarFinder = find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(CircleAvatar),
+      );
+      expect(drawerAvatarFinder, findsOneWidget);
+      expect(
+        identical(
+          tester.widget<CircleAvatar>(drawerAvatarFinder).backgroundImage,
+          initialProvider,
+        ),
+        isTrue,
+      );
     },
   );
 }

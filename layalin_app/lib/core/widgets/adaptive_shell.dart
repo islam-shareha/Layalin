@@ -743,27 +743,46 @@ class _ShellDrawer extends StatelessWidget {
   }
 }
 
+final Map<(String, String), ImageProvider> _avatarImageCache =
+    <(String, String), ImageProvider>{};
+
 ImageProvider? _resolveAvatarImage(String? rawUrl, String baseUrl) {
   if (rawUrl == null) return null;
   final trimmed = rawUrl.trim();
   if (trimmed.isEmpty) return null;
+
+  final cacheKey = (trimmed, baseUrl);
+  final cached = _avatarImageCache.remove(cacheKey);
+  if (cached != null) {
+    _avatarImageCache[cacheKey] = cached;
+    return cached;
+  }
+
+  ImageProvider? resolved;
   if (trimmed.startsWith('data:image/')) {
     final comma = trimmed.indexOf(',');
     if (comma < 0 || comma == trimmed.length - 1) return null;
     try {
       final Uint8List bytes = base64Decode(trimmed.substring(comma + 1));
-      return MemoryImage(bytes);
+      resolved = MemoryImage(bytes);
     } catch (_) {
       return null;
     }
+  } else if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    resolved = NetworkImage(trimmed);
+  } else {
+    final normalizedBase = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
+    final normalizedPath = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    resolved = NetworkImage('$normalizedBase$normalizedPath');
   }
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return NetworkImage(trimmed);
+
+  if (_avatarImageCache.length >= 16) {
+    _avatarImageCache.remove(_avatarImageCache.keys.first);
   }
-  final normalizedBase =
-      baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
-  final normalizedPath = trimmed.startsWith('/') ? trimmed : '/$trimmed';
-  return NetworkImage('$normalizedBase$normalizedPath');
+  _avatarImageCache[cacheKey] = resolved;
+  return resolved;
 }
 
 String _userInitials(AppUser? user) {

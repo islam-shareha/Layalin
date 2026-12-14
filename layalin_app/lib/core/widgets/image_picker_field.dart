@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:image_picker/image_picker.dart';
 
 import '../l10n/app_strings.dart';
@@ -55,32 +58,54 @@ class ImagePickerField extends StatefulWidget {
     return ImageDataUrl.encode(bytes, fileName: normalizedName);
   }
 
+  /// Picks an image using [primaryPicker] (`ImagePicker` by default) and falls
+  /// back to [fallbackPicker] (`FilePicker` by default) ONLY on desktop when
+  /// [MissingPluginException] or [UnimplementedError] is thrown.
+  ///
+  /// Mobile errors (including `PlatformException` and `MissingPluginException`)
+  /// and desktop `PlatformException`s are surfaced directly to the caller.
+  static Future<({Uint8List bytes, String ext})?> pickImageWithFallback({
+    ImageFilePicker? primaryPicker,
+    ImageFilePicker? fallbackPicker,
+    bool? isDesktop,
+  }) async {
+    final desktop = isDesktop ??
+        (!kIsWeb &&
+            (Platform.isWindows || Platform.isLinux || Platform.isMacOS));
+    try {
+      return await (primaryPicker ?? _defaultPrimaryPickImage)();
+    } on MissingPluginException {
+      if (!desktop) rethrow;
+      return (fallbackPicker ?? _defaultFallbackPickImage)();
+    } on UnimplementedError {
+      if (!desktop) rethrow;
+      return (fallbackPicker ?? _defaultFallbackPickImage)();
+    }
+  }
+
+  static Future<({Uint8List bytes, String ext})?> _defaultPrimaryPickImage() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+    );
+    if (picked == null) return null;
+    final bytes = await picked.readAsBytes();
+    return (bytes: bytes, ext: _extractExtension(picked.name));
+  }
+
+  static Future<({Uint8List bytes, String ext})?> _defaultFallbackPickImage() async {
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return null;
+    final bytes = await file.readAsBytes();
+    return (bytes: bytes, ext: _extractExtension(file.name));
+  }
+
   /// Picks an image using [ImagePicker] with [FilePicker] fallback on desktop,
   /// validates it, and returns the encoded base64 Data URL (or `null` if cancelled).
   static Future<String?> pickAndEncode({ImageFilePicker? picker}) async {
-    final picked = await (picker ?? _defaultPickImage)();
+    final picked = await (picker ?? pickImageWithFallback)();
     if (picked == null) return null;
     return validateImageBytes(picked.bytes, picked.ext);
-  }
-
-  static Future<({Uint8List bytes, String ext})?> _defaultPickImage() async {
-    try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1600,
-      );
-      if (picked != null) {
-        final bytes = await picked.readAsBytes();
-        return (bytes: bytes, ext: _extractExtension(picked.name));
-      }
-      return null;
-    } catch (_) {
-      // Desktop platforms without ImagePicker implementation use FilePicker.
-      final file = await FilePicker.pickFile(type: FileType.image);
-      if (file == null) return null;
-      final bytes = await file.readAsBytes();
-      return (bytes: bytes, ext: _extractExtension(file.name));
-    }
   }
 
   static String _extractExtension(String filename) {
