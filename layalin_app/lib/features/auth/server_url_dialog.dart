@@ -57,7 +57,7 @@ class _ServerUrlDialogState extends ConsumerState<ServerUrlDialog> {
   }
 
   void _resetToDefault() {
-    _urlController.text = ServerConfig.defaultBaseUrl();
+    _urlController.text = ref.read(serverConfigProvider).platformDefaultBaseUrl;
   }
 
   @override
@@ -102,6 +102,7 @@ class _ServerUrlDialogState extends ConsumerState<ServerUrlDialog> {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
+                key: const ValueKey('server_url_reset_button'),
                 onPressed: _saving ? null : _resetToDefault,
                 icon: const Icon(Icons.restore, size: 18),
                 label: Text(strings.t('reset_default')),

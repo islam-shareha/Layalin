@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:layalin_app/core/auth/auth_provider.dart';
 import 'package:layalin_app/core/auth/models.dart';
 import 'package:layalin_app/core/auth/visibility_provider.dart';
+import 'package:layalin_app/core/config/server_config.dart';
 import 'package:layalin_app/core/l10n/app_strings.dart';
 import 'package:layalin_app/core/l10n/locale_provider.dart';
 import 'package:layalin_app/core/network/api_client.dart';
@@ -17,6 +18,7 @@ import 'package:layalin_app/core/network/api_exception.dart';
 import 'package:layalin_app/core/network/providers.dart';
 import 'package:layalin_app/core/router/app_router.dart';
 import 'package:layalin_app/core/theme/layalin_theme.dart';
+import 'package:layalin_app/core/utils/image_data_url.dart';
 import 'package:layalin_app/features/auth/login_screen.dart';
 import 'package:layalin_app/features/auth/password_reset_dialog.dart';
 import 'package:layalin_app/features/auth/register_sheet.dart';
@@ -855,6 +857,200 @@ void main() {
         await tester.enterText(
           find.byKey(const ValueKey('register_confirm_password_input')),
           'Pass12345',
+        );
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('register_submit_button')),
+        );
+        await tester.tap(find.byKey(const ValueKey('register_submit_button')));
+        await tester.pumpAndSettle();
+
+        expect(capturedRegister, isNotNull);
+        expect(
+          capturedRegister!['avatarData'],
+          equals('data:image/png;base64,${base64Encode(smallPng)}'),
+        );
+      },
+    );
+
+    test('ImageDataUrl sniffs PNG/JPEG/GIF/WEBP magic bytes and rejects invalid payloads', () {
+      final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      );
+      final jpeg = Uint8List.fromList([
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
+      ]);
+      final gif = Uint8List.fromList([
+        ...ascii.encode('GIF89a'), 0x01, 0x00, 0x01, 0x00, 0x00, 0x00,
+      ]);
+      final webp = Uint8List.fromList([
+        ...ascii.encode('RIFF'),
+        0x24, 0x00, 0x00, 0x00,
+        ...ascii.encode('WEBP'),
+      ]);
+      final pdf = Uint8List.fromList(ascii.encode('%PDF-1.4 fake image payload'));
+
+      // Sniffs magic bytes even when extension is missing or mismatched.
+      expect(ImageDataUrl.detectImageMime(png), equals('image/png'));
+      expect(
+        ImageDataUrl.detectImageMime(png, fileName: 'mismatched.jpg'),
+        equals('image/png'),
+      );
+      expect(ImageDataUrl.detectImageMime(jpeg, fileName: 'noext'), equals('image/jpeg'));
+      expect(ImageDataUrl.detectImageMime(gif), equals('image/gif'));
+      expect(ImageDataUrl.detectImageMime(webp), equals('image/webp'));
+
+      expect(
+        ImageDataUrl.encode(webp, fileName: 'photo.jpg'),
+        startsWith('data:image/webp;base64,'),
+      );
+
+      // Rejects invalid magic bytes even when filename has .png extension.
+      expect(ImageDataUrl.detectImageMime(pdf, fileName: 'fake.png'), isNull);
+      expect(
+        () => ImageDataUrl.encode(pdf, fileName: 'fake.png'),
+        throwsFormatException,
+      );
+    });
+
+    testWidgets(
+      'ServerUrlDialog Reset Default restores Android 10.0.2.2 URL on Android',
+      (tester) async {
+        final prefs = await SharedPreferences.getInstance();
+        final androidConfig = ServerConfig(prefs, isAndroid: true);
+        await androidConfig.setBaseUrl('http://192.168.1.50:4000');
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            serverConfigProvider.overrideWithValue(androidConfig),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: buildLayalinTheme(Brightness.dark, fontFamily: 'Cairo'),
+              locale: const Locale('en'),
+              supportedLocales: AppStrings.supportedLocales,
+              localizationsDelegates: AppStrings.localizationsDelegates,
+              home: const Scaffold(body: ServerUrlDialog()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('http://192.168.1.50:4000'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('server_url_reset_button')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('server_url_save_button')));
+        await tester.pumpAndSettle();
+
+        expect(androidConfig.baseUrl, equals('http://10.0.2.2:3000'));
+      },
+    );
+
+    testWidgets(
+      'RegisterSheet sniffs PNG magic bytes despite missing/wrong extension and rejects non-image bytes',
+      (tester) async {
+        Map<String, dynamic>? capturedRegister;
+        final smallPng = base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        );
+        final invalidBytes = Uint8List.fromList(ascii.encode('%PDF-1.4 invalid'));
+        var mode = 'invalid';
+
+        final adapter = _FakeHttpClientAdapter((options, _, _) async {
+          if (options.path == '/api/auth/me') {
+            return _jsonResponse(200, {'user': null});
+          }
+          if (options.path == '/api/portal-visibility') {
+            return _jsonResponse(200, {
+              'visibility': {
+                'staff': PortalVisibility.defaultStaff,
+                'client': PortalVisibility.defaultClient,
+              },
+            });
+          }
+          if (options.path == '/api/auth/register') {
+            capturedRegister = Map<String, dynamic>.from(options.data as Map);
+            return _jsonResponse(201, {
+              'user': {
+                'id': 21,
+                'username': capturedRegister!['email'],
+                'email': capturedRegister!['email'],
+                'full_name': capturedRegister!['fullName'],
+                'phone': capturedRegister!['phone'],
+                'role': 'customer',
+              },
+            });
+          }
+          return _jsonResponse(404, {'error': 'Not found'});
+        });
+
+        final container = await createContainer(adapter);
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: buildLayalinTheme(Brightness.dark, fontFamily: 'Cairo'),
+              locale: const Locale('en'),
+              supportedLocales: AppStrings.supportedLocales,
+              localizationsDelegates: AppStrings.localizationsDelegates,
+              home: Scaffold(
+                body: RegisterSheet(
+                  avatarPicker: () async => mode == 'invalid'
+                      ? (bytes: invalidBytes, ext: 'png')
+                      : (bytes: smallPng, ext: ''),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Non-image bytes renamed .png are rejected.
+        await tester.tap(
+          find.byKey(const ValueKey('register_pick_avatar_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Unsupported image format. Choose a JPG, PNG, WEBP, or GIF image.',
+          ),
+          findsOneWidget,
+        );
+
+        // PNG bytes with empty extension are sniffed as image/png.
+        mode = 'png';
+        await tester.tap(
+          find.byKey(const ValueKey('register_pick_avatar_button')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const ValueKey('register_fullname_input')),
+          'Ahmed Mohamed Ali Hassan',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('register_phone_input')),
+          '01001234567',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('register_email_input')),
+          'sniff@example.com',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('register_password_input')),
+          'Secret1234',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('register_confirm_password_input')),
+          'Secret1234',
         );
         await tester.ensureVisible(
           find.byKey(const ValueKey('register_submit_button')),

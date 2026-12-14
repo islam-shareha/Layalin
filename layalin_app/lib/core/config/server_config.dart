@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Persists and normalizes the Layalin backend base URL across sessions.
@@ -12,7 +13,10 @@ class ServerConfig {
 
   /// Creates a [ServerConfig] backed by [SharedPreferences].
   ServerConfig(this._prefs, {bool? isAndroid})
-      : _isAndroid = isAndroid ?? Platform.isAndroid;
+      : _isAndroid = isAndroid ?? (!kIsWeb && Platform.isAndroid);
+
+  /// Returns the default backend URL for this [ServerConfig]'s platform.
+  String get platformDefaultBaseUrl => defaultBaseUrl(isAndroid: _isAndroid);
 
   /// Returns the currently configured base URL, or the platform default.
   String get baseUrl {

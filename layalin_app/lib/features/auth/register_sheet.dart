@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -10,6 +9,7 @@ import '../../core/auth/auth_provider.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/theme/layalin_theme.dart';
+import '../../core/utils/image_data_url.dart';
 import '../../core/utils/validators.dart';
 
 /// Optional custom picker callback returning raw image bytes and extension.
@@ -42,8 +42,6 @@ class RegisterSheet extends ConsumerStatefulWidget {
 }
 
 class _RegisterSheetState extends ConsumerState<RegisterSheet> {
-  static const int _maxAvatarBytes = 6 * 1024 * 1024;
-
   final _formKey = GlobalKey<FormState>();
   final _fullNameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -77,8 +75,7 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
       );
       if (picked != null) {
         final bytes = await picked.readAsBytes();
-        final ext = _extractExtension(picked.name);
-        return (bytes: bytes, ext: ext);
+        return (bytes: bytes, ext: _extractExtension(picked.name));
       }
       return null;
     } catch (_) {
@@ -86,22 +83,14 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
       final file = await FilePicker.pickFile(type: FileType.image);
       if (file == null) return null;
       final bytes = await file.readAsBytes();
-      final ext = _extractExtension(file.name);
-      return (bytes: bytes, ext: ext);
+      return (bytes: bytes, ext: _extractExtension(file.name));
     }
   }
 
   String _extractExtension(String filename) {
     final dot = filename.lastIndexOf('.');
-    if (dot < 0 || dot == filename.length - 1) return 'jpeg';
-    final raw = filename.substring(dot + 1).toLowerCase();
-    return switch (raw) {
-      'jpg' || 'jpeg' => 'jpeg',
-      'png' => 'png',
-      'webp' => 'webp',
-      'gif' => 'gif',
-      _ => 'jpeg',
-    };
+    if (dot < 0 || dot == filename.length - 1) return '';
+    return filename.substring(dot + 1).toLowerCase();
   }
 
   Future<void> _pickAvatar() async {
@@ -111,13 +100,18 @@ class _RegisterSheetState extends ConsumerState<RegisterSheet> {
       final picker = widget.avatarPicker ?? _defaultPickAvatar;
       final result = await picker();
       if (!mounted || result == null) return;
-      if (result.bytes.lengthInBytes > _maxAvatarBytes) {
+      if (result.bytes.lengthInBytes > ImageDataUrl.maxUploadBytes) {
         setState(() => _errorMessage = strings.t('avatar_too_large'));
         return;
       }
-      final safeExt = _extractExtension('photo.${result.ext}');
-      final dataUrl =
-          'data:image/$safeExt;base64,${base64Encode(result.bytes)}';
+      final fileName =
+          result.ext.trim().isNotEmpty ? 'photo.${result.ext.trim()}' : null;
+      final mime = ImageDataUrl.detectImageMime(result.bytes, fileName: fileName);
+      if (mime == null) {
+        setState(() => _errorMessage = strings.t('invalid_image_format'));
+        return;
+      }
+      final dataUrl = ImageDataUrl.encode(result.bytes, fileName: fileName);
       setState(() {
         _avatarBytes = result.bytes;
         _avatarDataUrl = dataUrl;

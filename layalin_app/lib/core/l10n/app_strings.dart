@@ -268,6 +268,10 @@ class AppStrings {
       ar: 'حجم الصورة يجب ألا يتجاوز 6 ميجابايت.',
       en: 'Image size must not exceed 6 MB.',
     ),
+    'invalid_image_format': (
+      ar: 'صيغة الصورة غير صالحة. يرجى اختيار صورة JPG أو PNG أو WEBP أو GIF.',
+      en: 'Unsupported image format. Choose a JPG, PNG, WEBP, or GIF image.',
+    ),
     'avatar_pick_failed': (
       ar: 'تعذر اختيار الصورة على هذا الجهاز.',
       en: 'Unable to pick an image on this device.',
