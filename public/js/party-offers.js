@@ -67,7 +67,11 @@
            <button type="button" class="btn btn-secondary btn-sm" data-party-edit="${offer.id}">تعديل</button>
            <button type="button" class="btn btn-danger btn-sm" data-party-delete="${offer.id}">حذف</button>
          </div>`
-      : '';
+      : (options.bookable
+        ? `<div class="party-offer-actions">
+             <button type="button" class="btn btn-gold btn-sm" data-offer-book-btn="${offer.id}">احجز تذكرة</button>
+           </div>`
+        : '');
     return `
       <article class="party-offer-card" data-offer-id="${offer.id}">
         ${img}
@@ -399,17 +403,39 @@
     const grid = document.getElementById(opts.gridId || 'party-offers-grid');
     if (!grid) return null;
     const section = opts.sectionId ? document.getElementById(opts.sectionId) : null;
+    let offerMap = new Map();
+
+    grid.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-offer-book-btn]');
+      if (!btn) return;
+      const id = btn.getAttribute('data-offer-book-btn');
+      const offer = offerMap.get(String(id));
+      if (offer && root.LayaliTickets && root.LayaliTickets.openOfferBooking) {
+        root.LayaliTickets.openOfferBooking(offer);
+      }
+    });
 
     async function load() {
+      if (root.__layaliVisibilityReady) {
+        try { await root.__layaliVisibilityReady; } catch (_err) { /* keep default */ }
+      }
+      const clientVis = root.__layaliPortalVisibility && root.__layaliPortalVisibility.client;
+      if (clientVis && clientVis.party_offers === false) {
+        grid.innerHTML = '';
+        if (section) section.classList.add('hidden');
+        return;
+      }
       try {
         const list = await fetchOffers();
+        offerMap = new Map(list.map((o) => [String(o.id), o]));
         if (list.length === 0) {
           grid.innerHTML = '';
           if (section) section.classList.add('hidden');
           return;
         }
         if (section) section.classList.remove('hidden');
-        grid.innerHTML = list.map((offer) => cardHtml(offer, { canEdit: false })).join('');
+        const bookable = Boolean(root.LayaliTickets && root.LayaliTickets.openOfferBooking);
+        grid.innerHTML = list.map((offer) => cardHtml(offer, { canEdit: false, bookable })).join('');
       } catch (_err) {
         grid.innerHTML = '';
         if (section) section.classList.add('hidden');
@@ -417,7 +443,9 @@
     }
 
     load();
-    return { reload: load };
+    const ctrl = { reload: load };
+    root.__layaliPublicOffersCtrl = ctrl;
+    return ctrl;
   }
 
   root.LayaliPartyOffers = { mount, mountPublic, AUDIENCES, formatWhen };

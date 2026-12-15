@@ -8,6 +8,8 @@
 const express = require('express');
 const { getPool } = require('../db/pool');
 const { requireRole } = require('../middleware/auth');
+const { requireVisibility, isClientViewer } = require('../middleware/visibility');
+const { getPortalVisibility } = require('../services/portal-visibility');
 const offers = require('../services/party-offers');
 
 const router = express.Router();
@@ -20,12 +22,19 @@ function parseId(raw) {
 // Public: the customer page is not signed in, so the active list has to be readable.
 router.get('/party-offers', async (req, res, next) => {
   try {
+    const pool = getPool();
+    if (isClientViewer(req)) {
+      const vis = await getPortalVisibility(pool);
+      if (!vis.client.party_offers) {
+        return res.json({ offers: [] });
+      }
+    }
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
     // Same rule as the events list: a male account never sees a girls-only
     // party, a female account never sees a boys-only one.
     const viewerGender = req.user && req.user.gender;
     const hideAudience = viewerGender === 'male' ? 'girls' : viewerGender === 'female' ? 'boys' : null;
-    const result = await getPool().query(
+    const result = await pool.query(
       `SELECT ${offers.OFFER_COLUMNS},
               COALESCE((
                 SELECT SUM(b.ticket_count) FROM bookings b
@@ -45,7 +54,7 @@ router.get('/party-offers', async (req, res, next) => {
   }
 });
 
-router.post('/party-offers', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/party-offers', requireRole('manager', 'staff'), requireVisibility('staff', 'offers'), async (req, res, next) => {
   try {
     const parsed = offers.validateOfferInput(req.body);
     const imageUrl = parsed.imageData ? await offers.saveOfferImage(parsed.imageData) : parsed.imageUrl;
@@ -119,8 +128,9 @@ router.delete('/party-offers/:id', requireRole('manager'), async (req, res, next
   try {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: 'معرف العرض غير صالح.' });
-    const deleted = await getPool().query('DELETE FROM party_offers WHERE id = $1 RETURNING id', [id]);
+    const deleted = await getPool().query('DELETE FROM party_offers WHERE id = $1 RETURNING id, image_url', [id]);
     if (deleted.rowCount === 0) return res.status(404).json({ error: 'العرض غير موجود.' });
+    await offers.removeOfferImage(deleted.rows[0].image_url);
     return res.json({ deleted: true, id });
   } catch (err) {
     return next(err);

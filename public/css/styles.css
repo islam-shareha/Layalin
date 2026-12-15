@@ -5345,6 +5345,21 @@ html[data-theme="light"] .dash-light .ring-track {
   display: none;
 }
 
+.navbar-inner>.brand>.brand-portal-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 107, 44, 0.14);
+  border: 1px solid rgba(255, 107, 44, 0.35);
+  color: var(--accent-primary, #ff6b2c);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  direction: ltr;
+}
+
 .navbar-inner>.brand>.brand-user-label:not(.hidden) {
   display: inline-flex;
   align-items: center;
@@ -5361,6 +5376,11 @@ html[data-theme="light"] .dash-light .ring-track {
 }
 
 @media (max-width: 480px) {
+  .navbar-inner>.brand>.brand-portal-label {
+    font-size: 0.68rem;
+    padding: 1px 7px;
+  }
+
   .navbar-inner>.brand>.brand-user-label:not(.hidden) {
     max-width: min(40vw, 150px);
     font-size: .82rem;
@@ -5377,7 +5397,7 @@ html[data-theme="light"] .dash-light .ring-track {
   position: absolute;
   z-index: calc(var(--z-navbar) + 2);
   top: calc(100% - 2px);
-  inset-inline-start: 12px;
+  inset-inline-start: auto;
   inset-inline-end: 12px;
   width: min(360px, calc(100vw - 24px));
   max-height: min(70vh, 620px);
@@ -5537,4 +5557,74 @@ html[data-theme="light"] .customer-page .gallery-item {
 .navbar-inner [data-menu-panel] .nav-actions>* {
   justify-content: center !important;
   text-align: center !important
+}
+
+.visibility-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.visibility-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+}
+
+html[data-theme="light"] .visibility-toggle-row {
+  background: rgba(15, 23, 42, 0.03);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+.visibility-toggle-label {
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.visibility-switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.visibility-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.visibility-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.45);
+  transition: background 0.18s ease;
+}
+
+.visibility-slider::before {
+  content: '';
+  position: absolute;
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.18s ease;
+}
+
+.visibility-switch input:checked + .visibility-slider {
+  background: var(--accent-primary, #6d28d9);
+}
+
+.visibility-switch input:checked + .visibility-slider::before {
+  transform: translateX(20px);
 }

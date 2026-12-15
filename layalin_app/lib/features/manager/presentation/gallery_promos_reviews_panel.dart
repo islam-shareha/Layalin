@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/widgets/section_tabs.dart';
 import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/image_picker_field.dart';
 import '../../customer/models/customer_models.dart';
@@ -187,40 +188,33 @@ class _GalleryPromosReviewsPanelState
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Expanded(
-                child: SegmentedButton<int>(
-                  segments: [
-                    ButtonSegment(
-                      value: 0,
-                      label: Text(strings.t('gallery_section')),
-                    ),
-                    ButtonSegment(
-                      value: 1,
-                      label: Text(strings.t('promo_code')),
-                    ),
-                    ButtonSegment(value: 2, label: Text(strings.t('reviews'))),
-                  ],
-                  selected: {_tabIndex},
-                  onSelectionChanged: (s) =>
-                      setState(() => _tabIndex = s.first),
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (_tabIndex == 0)
-                ElevatedButton.icon(
-                  onPressed: _addGalleryDialog,
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
-                  label: Text(strings.t('add_gallery_item')),
-                )
-              else if (_tabIndex == 1)
-                ElevatedButton.icon(
-                  onPressed: _addPromoDialog,
-                  icon: const Icon(Icons.add),
-                  label: Text(strings.t('add_promo')),
-                ),
-            ],
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SectionTabs(
+ labels: [strings.t('gallery_section'), strings.t('promo_code'), strings.t('reviews')],
+ selectedIndex: _tabIndex,
+ onChanged: (i) => setState(() => _tabIndex = i),
+ ),
+                if (_tabIndex == 0)
+                  ElevatedButton.icon(
+                    onPressed: _addGalleryDialog,
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: Text(strings.t('add_gallery_item')),
+                  )
+                else if (_tabIndex == 1)
+                  ElevatedButton.icon(
+                    onPressed: _addPromoDialog,
+                    icon: const Icon(Icons.add),
+                    label: Text(strings.t('add_promo')),
+                  ),
+              ],
+            ),
           ),
         ),
         Expanded(

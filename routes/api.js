@@ -38,13 +38,19 @@ const {
   buildCrmTaskSummaryPdf
 } = require('../services/pdf');
 const { sendEmail, getSmtpConfig, getDeliveryStatus, getResendConfig, verifySmtp, notConfiguredMessage } = require('../services/mailer');
-const { getCloudinaryConfig, uploadImageToCloudinary } = require('../services/cloudinary');
+const { getCloudinaryConfig, uploadImageToCloudinary, deleteImageFromCloudinary } = require('../services/cloudinary');
+const { notifyWaitlistForParty } = require('../services/waitlist');
+const cancellation = require('../services/cancellation');
+const loyalty = require('../services/loyalty');
 const { COOKIE_NAME, requireRole } = require('../middleware/auth');
 const crm = require('../services/crm');
 const pricing = require('../services/pricing');
 const paymob = require('../services/paymob');
 const { recordAudit, listAuditLogs } = require('../services/audit');
+const { validateImageDataUrl } = require('../services/upload-validation');
 const { evaluatePromoCode } = require('./promos-reviews');
+const { getPortalVisibility, savePortalVisibility } = require('../services/portal-visibility');
+const { requireVisibility, isClientViewer, isCustomerRole, isStaffRole, VISIBILITY_BLOCKED_MSG } = require('../middleware/visibility');
 
 const router = express.Router();
 
@@ -156,22 +162,10 @@ const ALLOWED_IMAGE_EXTS = {
 };
 
 async function saveUploadedVenueImage(imageData) {
-  const raw = String(imageData || '').trim();
-  const match = raw.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i);
-  if (!match) {
-    const err = new Error('صيغة الصورة غير صالحة. يرجى رفع صورة بصيغة JPG أو PNG أو WEBP.');
-    err.status = 400;
-    throw err;
-  }
-
-  const mime = match[1].toLowerCase();
-  const ext = ALLOWED_IMAGE_EXTS[mime] || 'jpg';
-  const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
-  if (!buffer.length || buffer.length > MAX_UPLOAD_BYTES) {
-    const err = new Error('حجم الصورة يجب أن لا يتجاوز 6 ميجابايت.');
-    err.status = 400;
-    throw err;
-  }
+  const { raw, ext, buffer } = validateImageDataUrl(
+    imageData,
+    'صيغة الصورة غير صالحة. يرجى رفع صورة بصيغة JPG أو PNG أو WEBP.'
+  );
 
   if (getCloudinaryConfig().enabled) {
     return uploadImageToCloudinary(raw);
@@ -280,6 +274,13 @@ const EVENT_RETURNING_COLS = `id, title, category, venue_name, capacity, chairs_
 
 router.get('/events', async (req, res, next) => {
   try {
+    const pool = getPool();
+    if (isClientViewer(req)) {
+      const vis = await getPortalVisibility(pool);
+      if (!vis.client.booking) {
+        return res.json({ events: [], pagination: { nextCursor: null, hasMore: false } });
+      }
+    }
     const limit = parseLimit(req.query.limit, 12, 50);
     const cursor = decodeCursor(req.query.cursor, ['id']);
     const cursorId = cursor ? parsePositiveInt(cursor.id, 'رمز الترقيم (cursor) غير صالح.') : null;
@@ -325,7 +326,6 @@ router.get('/events', async (req, res, next) => {
     }
 
     params.push(limit + 1);
-    const pool = getPool();
     const result = await pool.query(
       `SELECT ${EVENT_RETURNING_COLS}
        FROM events
@@ -342,7 +342,7 @@ router.get('/events', async (req, res, next) => {
   }
 });
 
-router.post('/events', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/events', requireRole('manager', 'staff'), requireVisibility('staff', 'bookings'), async (req, res, next) => {
   try {
     const parsed = parseEventPayload(req.body, { requireImage: true });
     const imageUrl = parsed.imageData
@@ -377,7 +377,7 @@ router.post('/events', requireRole('manager', 'staff'), async (req, res, next) =
   }
 });
 
-router.put('/events/:id', requireRole('manager', 'staff'), async (req, res, next) => {
+router.put('/events/:id', requireRole('manager', 'staff'), requireVisibility('staff', 'bookings'), async (req, res, next) => {
   try {
     const eventId = Number(req.params.id);
     if (!Number.isInteger(eventId) || eventId <= 0) {
@@ -429,7 +429,7 @@ router.put('/events/:id', requireRole('manager', 'staff'), async (req, res, next
   }
 });
 
-router.delete('/events/:id', requireRole('manager', 'staff'), async (req, res, next) => {
+router.delete('/events/:id', requireRole('manager', 'staff'), requireVisibility('staff', 'bookings'), async (req, res, next) => {
   try {
     const eventId = Number(req.params.id);
     if (!Number.isInteger(eventId) || eventId <= 0) {
@@ -437,12 +437,13 @@ router.delete('/events/:id', requireRole('manager', 'staff'), async (req, res, n
     }
     const pool = getPool();
     const updated = await pool.query(
-      'UPDATE events SET is_active = false WHERE id = $1 AND is_active = true RETURNING id',
+      'UPDATE events SET is_active = false WHERE id = $1 AND is_active = true RETURNING id, image_url',
       [eventId]
     );
     if (updated.rowCount === 0) {
       return res.status(404).json({ error: 'الباقة غير موجودة.' });
     }
+    await deleteImageFromCloudinary(updated.rows[0].image_url);
     return res.json({ ok: true, id: eventId });
   } catch (err) {
     return next(err);
@@ -477,6 +478,43 @@ router.post('/chair-styles/rename', requireRole('manager'), async (req, res, nex
     const body = req.body || {};
     const settings = await pricing.renameChairStyle(getPool(), body.from, body.to);
     return res.json({ settings: pricing.shapeSettings(settings) });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    return next(err);
+  }
+});
+
+router.get('/portal-visibility', async (_req, res, next) => {
+  try {
+    const visibility = await getPortalVisibility(getPool());
+    return res.json({ visibility });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/manager/portal-visibility', requireRole('manager'), async (_req, res, next) => {
+  try {
+    const visibility = await getPortalVisibility(getPool());
+    return res.json({ visibility });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.put('/manager/portal-visibility', requireRole('manager'), async (req, res, next) => {
+  try {
+    const pool = getPool();
+    const visibility = await savePortalVisibility(pool, req.body);
+    await recordAudit(pool, {
+      actor: req.user,
+      action: 'portal_visibility.update',
+      targetType: 'app_settings',
+      targetId: 'portal_visibility',
+      details: visibility,
+      ipAddress: req.ip
+    });
+    return res.json({ visibility });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
     return next(err);
@@ -921,7 +959,7 @@ router.post('/auth/logout', async (req, res, next) => {
   }
 });
 
-router.get('/bookings/mine', requireRole('customer'), async (req, res, next) => {
+router.get('/bookings/mine', requireRole('customer'), requireVisibility('client', 'my_bookings'), async (req, res, next) => {
   try {
     const limit = parseLimit(req.query.limit, 10, 50);
     const cursor = decodeCursor(req.query.cursor, ['createdAt', 'id']);
@@ -1560,10 +1598,19 @@ async function createBookingRecord(client, { userId, body, initialStatus = 'pend
   return booking;
 }
 
-router.post('/bookings', requireRole('customer'), async (req, res, next) => {
+router.post('/bookings', requireRole('customer'), requireVisibility('client', 'booking'), async (req, res, next) => {
   const pool = getPool();
-  const client = await pool.connect();
+  let client = null;
   try {
+    const vis = await getPortalVisibility(pool);
+    const body = req.body || {};
+    if (body.bookingType === 'custom' && !vis.client.custom_booking) {
+      return res.status(403).json({ error: VISIBILITY_BLOCKED_MSG });
+    }
+    if (String(body.promoCode || '').trim() && !vis.client.promo_code) {
+      return res.status(403).json({ error: VISIBILITY_BLOCKED_MSG });
+    }
+    client = await pool.connect();
     await client.query('BEGIN');
     const booking = await createBookingRecord(client, {
       userId: req.user.id,
@@ -1580,15 +1627,15 @@ router.post('/bookings', requireRole('customer'), async (req, res, next) => {
     await client.query('COMMIT');
     return res.status(201).json({ booking });
   } catch (err) {
-    await client.query('ROLLBACK');
+    if (client) await client.query('ROLLBACK').catch(() => {});
     if (err.status) return res.status(err.status).json({ error: err.message });
     return next(err);
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
-router.get('/notifications', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+router.get('/notifications', requireRole('customer', 'staff', 'manager'), requireVisibility('staff', 'notifications'), requireVisibility('client', 'my_bookings'), async (req, res, next) => {
   try {
     const limit = parseLimit(req.query.limit, 15, 50);
     const cursor = decodeCursor(req.query.cursor, ['createdAt', 'id']);
@@ -1634,7 +1681,7 @@ router.get('/notifications', requireRole('customer', 'staff', 'manager'), async 
   }
 });
 
-router.post('/notifications/:id/read', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+router.post('/notifications/:id/read', requireRole('customer', 'staff', 'manager'), requireVisibility('staff', 'notifications'), requireVisibility('client', 'my_bookings'), async (req, res, next) => {
   try {
     const notifId = Number(req.params.id);
     const pool = getPool();
@@ -1648,7 +1695,7 @@ router.post('/notifications/:id/read', requireRole('customer', 'staff', 'manager
   }
 });
 
-router.post('/notifications/read-all', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+router.post('/notifications/read-all', requireRole('customer', 'staff', 'manager'), requireVisibility('staff', 'notifications'), requireVisibility('client', 'my_bookings'), async (req, res, next) => {
   try {
     const pool = getPool();
     await pool.query('UPDATE notifications SET is_read = true WHERE user_id = $1 AND is_read = false', [req.user.id]);
@@ -1818,7 +1865,7 @@ router.post('/manager/bookings/:id/decision', requireRole('manager'), async (req
       `UPDATE bookings
        SET status = $1, manager_note = $2, decided_by = $3, decided_at = now()
        WHERE id = $4
-       RETURNING id, booking_code, user_id, party_title, status, manager_note`,
+       RETURNING id, booking_code, user_id, party_title, booking_type, event_id, offer_id, status, manager_note`,
       [decision, cleanNote, req.user.id, bookingId]
     );
 
@@ -1852,6 +1899,14 @@ router.post('/manager/bookings/:id/decision', requireRole('manager'), async (req
       );
       // Tie the approved booking to a CRM customer record + task + reminders.
       await crm.linkBooking(client, booking.id, { actorId: req.user.id });
+    }
+
+    if (decision === 'rejected' && booking.booking_type === 'ticket' && (booking.event_id || booking.offer_id)) {
+      await notifyWaitlistForParty(client, {
+        eventId: booking.event_id,
+        offerId: booking.offer_id,
+        partyTitle: booking.party_title
+      });
     }
 
     await client.query('COMMIT');
@@ -2046,7 +2101,7 @@ router.patch('/manager/profile/name', requireRole('manager'), async (req, res, n
 });
 
 // Staff APIs
-router.get('/staff/bookings', requireRole('staff', 'manager'), async (req, res, next) => {
+router.get('/staff/bookings', requireRole('staff', 'manager'), requireVisibility('staff', 'bookings'), async (req, res, next) => {
   try {
     const limit = parseLimit(req.query.limit, 12, 50);
     const cursor = decodeCursor(req.query.cursor, ['rank', 'sortTs', 'id']);
@@ -2150,7 +2205,7 @@ router.get('/staff/bookings', requireRole('staff', 'manager'), async (req, res, 
 });
 
 // Staff creates a booking (package or custom) -> notifies Manager
-router.post('/staff/bookings', requireRole('staff', 'manager'), async (req, res, next) => {
+router.post('/staff/bookings', requireRole('staff', 'manager'), requireVisibility('staff', 'bookings'), async (req, res, next) => {
   const pool = getPool();
   const client = await pool.connect();
   try {
@@ -2181,7 +2236,7 @@ router.post('/staff/bookings', requireRole('staff', 'manager'), async (req, res,
 });
 
 // Staff can accept or reject a booking request -> notifies Customer & Manager
-router.post('/staff/bookings/:id/decision', requireRole('staff', 'manager'), async (req, res, next) => {
+router.post('/staff/bookings/:id/decision', requireRole('staff', 'manager'), requireVisibility('staff', 'bookings'), async (req, res, next) => {
   const pool = getPool();
   const client = await pool.connect();
   try {
@@ -2222,7 +2277,7 @@ router.post('/staff/bookings/:id/decision', requireRole('staff', 'manager'), asy
       `UPDATE bookings
        SET status = $1, manager_note = $2, decided_by = $3, decided_at = now()
        WHERE id = $4
-       RETURNING id, booking_code, user_id, party_title, status, manager_note`,
+       RETURNING id, booking_code, user_id, party_title, booking_type, event_id, offer_id, status, manager_note`,
       [decision, cleanNote, req.user.id, bookingId]
     );
 
@@ -2276,7 +2331,7 @@ router.post('/staff/bookings/:id/decision', requireRole('staff', 'manager'), asy
   }
 });
 
-router.post('/staff/bookings/:id/passes', requireRole('staff', 'manager'), async (req, res, next) => {
+router.post('/staff/bookings/:id/passes', requireRole('staff', 'manager'), requireVisibility('staff', 'bookings'), async (req, res, next) => {
   const pool = getPool();
   const client = await pool.connect();
   try {
@@ -2349,7 +2404,7 @@ router.post('/staff/bookings/:id/passes', requireRole('staff', 'manager'), async
 });
 
 // QR Image Preview & PDF Download
-router.get('/passes/:id/qr.png', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+router.get('/passes/:id/qr.png', requireRole('customer', 'staff', 'manager'), requireVisibility('staff', 'qr', { anyOf: [['staff', 'qr'], ['staff', 'bookings']] }), requireVisibility('client', 'my_bookings'), async (req, res, next) => {
   try {
     const passId = Number(req.params.id);
     const pool = getPool();
@@ -2373,7 +2428,7 @@ router.get('/passes/:id/qr.png', requireRole('customer', 'staff', 'manager'), as
   }
 });
 
-router.get('/passes/:id/pdf', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+router.get('/passes/:id/pdf', requireRole('customer', 'staff', 'manager'), requireVisibility('staff', 'qr', { anyOf: [['staff', 'qr'], ['staff', 'bookings']] }), requireVisibility('client', 'my_bookings'), async (req, res, next) => {
   try {
     const passId = Number(req.params.id);
     const pool = getPool();
@@ -2422,7 +2477,7 @@ router.get('/passes/:id/pdf', requireRole('customer', 'staff', 'manager'), async
 });
 
 // Staff & Manager Camera QR Verification
-router.post('/passes/verify', requireRole('staff', 'manager'), async (req, res, next) => {
+router.post('/passes/verify', requireRole('staff', 'manager'), requireVisibility('staff', 'qr'), async (req, res, next) => {
   const pool = getPool();
   const client = await pool.connect();
   try {
@@ -2544,7 +2599,7 @@ const CRM_SELECT_COLS = `
   t.scheduled_time, t.week_schedule, t.customer_id, t.booking_id, t.created_at, t.updated_at
 `;
 
-router.get('/crm/tasks', requireRole('manager', 'staff'), async (req, res, next) => {
+router.get('/crm/tasks', requireRole('manager', 'staff'), requireVisibility('staff', 'crm'), async (req, res, next) => {
   try {
     const limit = parseLimit(req.query.limit, 20, 100);
     const cursor = decodeCursor(req.query.cursor, ['sortDate', 'id']);
@@ -2844,7 +2899,7 @@ router.put('/crm/tasks/:id', requireRole('manager'), async (req, res, next) => {
   }
 });
 
-router.patch('/crm/tasks/:id/staff-update', requireRole('staff', 'manager'), async (req, res, next) => {
+router.patch('/crm/tasks/:id/staff-update', requireRole('staff', 'manager'), requireVisibility('staff', 'crm'), async (req, res, next) => {
   const pool = getPool();
   const client = await pool.connect();
   try {
@@ -2931,7 +2986,7 @@ router.delete('/crm/tasks/:id', requireRole('manager'), async (req, res, next) =
 // The CRM sheet's row button ("تحميل PDF") links here: an English one-page
 // summary of one CRM task. Managers may download any task; a staff member only
 // a task assigned to them.
-router.get('/crm/tasks/:id/summary-pdf', requireRole('manager', 'staff'), async (req, res, next) => {
+router.get('/crm/tasks/:id/summary-pdf', requireRole('manager', 'staff'), requireVisibility('staff', 'crm'), async (req, res, next) => {
   try {
     const taskId = Number(req.params.id);
     if (!Number.isInteger(taskId) || taskId <= 0) {
@@ -2963,7 +3018,7 @@ router.get('/crm/tasks/:id/summary-pdf', requireRole('manager', 'staff'), async 
   }
 });
 
-router.get('/bookings/:id/summary-pdf', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+router.get('/bookings/:id/summary-pdf', requireRole('customer', 'staff', 'manager'), requireVisibility('client', 'my_bookings'), async (req, res, next) => {
   try {
     const bookingId = Number(req.params.id);
     if (!Number.isInteger(bookingId) || bookingId <= 0) {
@@ -3007,7 +3062,7 @@ router.get('/bookings/:id/summary-pdf', requireRole('customer', 'staff', 'manage
   }
 });
 
-router.get('/events/:id/summary-pdf', requireRole('manager', 'staff'), async (req, res, next) => {
+router.get('/events/:id/summary-pdf', requireRole('manager', 'staff'), requireVisibility('staff', 'bookings'), async (req, res, next) => {
   try {
     const eventId = Number(req.params.id);
     if (!Number.isInteger(eventId) || eventId <= 0) {
@@ -3153,7 +3208,7 @@ router.post('/pdf/booking-draft', async (req, res, next) => {
   }
 });
 
-router.post('/pdf/offer-draft', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/pdf/offer-draft', requireRole('manager', 'staff'), requireVisibility('staff', 'bookings'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const draftOffer = {
@@ -3196,7 +3251,7 @@ router.get('/time-slots', async (_req, res, next) => {
 // ============================================================================
 // Email Center (Manager & Staff can send to Registered Users OR New Email)
 // ============================================================================
-router.get('/emails/recipients', requireRole('manager', 'staff'), async (_req, res, next) => {
+router.get('/emails/recipients', requireRole('manager', 'staff'), requireVisibility('staff', 'email'), async (_req, res, next) => {
   try {
     const pool = getPool();
     const [usersRes, savedContactsRes, logsRes] = await Promise.all([
@@ -3259,7 +3314,7 @@ router.get('/emails/recipients', requireRole('manager', 'staff'), async (_req, r
   }
 });
 
-router.post('/emails/send', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/emails/send', requireRole('manager', 'staff'), requireVisibility('staff', 'email'), async (req, res, next) => {
   try {
     const { recipientEmail, recipientName, subject, message } = req.body || {};
     const cleanEmail = String(recipientEmail || '').trim().toLowerCase();
@@ -3342,7 +3397,7 @@ router.post('/emails/send', requireRole('manager', 'staff'), async (req, res, ne
   }
 });
 
-router.post('/bookings/:id/paymob-deposit', requireRole('customer'), async (req, res, next) => {
+router.post('/bookings/:id/paymob-deposit', requireRole('customer'), requireVisibility('client', 'booking'), async (req, res, next) => {
   try {
     const bookingId = Number(req.params.id);
     if (!Number.isInteger(bookingId) || bookingId <= 0) {
@@ -3416,12 +3471,107 @@ router.post('/bookings/:id/paymob-deposit', requireRole('customer'), async (req,
 
 router.get('/manager/audit-logs', requireRole('manager'), async (req, res, next) => {
   try {
-    const logs = await listAuditLogs(getPool(), {
+    const page = await listAuditLogs(getPool(), {
       limit: req.query.limit,
-      action: req.query.action
+      action: req.query.action,
+      cursor: req.query.cursor
     });
-    return res.json({ logs });
+    return res.json({ logs: page.items, pagination: page.pagination });
   } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Cancellation & Refund Policy
+// ---------------------------------------------------------------------------
+router.get('/cancellation-policy', async (_req, res, next) => {
+  try {
+    const policy = await cancellation.getCancellationPolicy(getPool());
+    return res.json({ policy });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.put('/manager/cancellation-policy', requireRole('manager'), async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const policy = await cancellation.updateCancellationPolicy(getPool(), {
+      deadlineHours: body.deadlineHours,
+      refundPercent: body.refundPercent,
+      lateRefundPercent: body.lateRefundPercent
+    });
+    await recordAudit(getPool(), {
+      actor: req.user,
+      action: 'cancellation_policy.update',
+      targetType: 'app_settings',
+      targetId: null,
+      details: policy,
+      ipAddress: req.ip
+    });
+    return res.json({ policy });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/bookings/:id/cancel', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    const result = await cancellation.cancelBookingWithPolicy(client, {
+      bookingId: req.params.id,
+      actor: req.user,
+      reason: req.body && req.body.reason
+    });
+    await recordAudit(client, {
+      actor: req.user,
+      action: 'booking.cancel',
+      targetType: 'booking',
+      targetId: result.bookingId,
+      details: {
+        bookingCode: result.bookingCode,
+        refundPercent: result.refund.refundPercent,
+        refundAmount: result.refund.refundAmount,
+        deactivatedPasses: result.deactivatedPasses
+      },
+      ipAddress: req.ip
+    });
+    await client.query('COMMIT');
+    return res.json(result);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    return next(err);
+  } finally {
+    client.release();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Referral & Loyalty Points
+// ---------------------------------------------------------------------------
+router.get('/loyalty/me', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+  try {
+    const profile = await loyalty.getLoyaltyProfile(getPool(), req.user.id);
+    return res.json(profile);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/loyalty/validate-referral', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const result = await loyalty.validateReferralCode(getPool(), {
+      code: body.code,
+      currentUserId: req.user.id,
+      orderAmount: body.orderAmount
+    });
+    return res.json(result);
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
     return next(err);
   }
 });

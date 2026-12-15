@@ -103,6 +103,12 @@
     if (!listEl) return;
 
     async function loadReviews() {
+      if (window.__layaliVisibilityReady) {
+        try { await window.__layaliVisibilityReady; } catch (_err) { /* keep default */ }
+      }
+      if (window.__layaliPortalVisibility && window.__layaliPortalVisibility.client && window.__layaliPortalVisibility.client.reviews === false) {
+        return;
+      }
       try {
         const data = await reqJson('/api/reviews');
         if (summaryEl) {
@@ -155,6 +161,7 @@
       });
     }
 
+    window.__layaliReloadReviews = loadReviews;
     loadReviews();
   }
 
@@ -278,10 +285,127 @@
     loadManagerReviews();
   }
 
+  function initManagerAdvancedPanels() {
+    const policyForm = document.getElementById('mgr-cancel-policy-form');
+    const hoursEl = document.getElementById('mgr-policy-hours');
+    const refundEl = document.getElementById('mgr-policy-refund');
+    const lateEl = document.getElementById('mgr-policy-late-refund');
+    const policyMsg = document.getElementById('mgr-policy-msg');
+    const waitlistEl = document.getElementById('mgr-waitlist-list');
+
+    if (policyForm && hoursEl && refundEl && lateEl) {
+      reqJson('/api/cancellation-policy')
+        .then((data) => {
+          if (data && data.policy) {
+            hoursEl.value = data.policy.deadlineHours;
+            refundEl.value = data.policy.refundPercent;
+            lateEl.value = data.policy.lateRefundPercent;
+          }
+        })
+        .catch(() => {});
+
+      policyForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await reqJson('/api/manager/cancellation-policy', {
+            method: 'PUT',
+            body: JSON.stringify({
+              deadlineHours: Number(hoursEl.value),
+              refundPercent: Number(refundEl.value),
+              lateRefundPercent: Number(lateEl.value)
+            })
+          });
+          if (policyMsg) {
+            policyMsg.className = 'alert alert-success';
+            policyMsg.textContent = 'تم حفظ سياسة الإلغاء والاسترجاع.';
+          }
+        } catch (err) {
+          if (policyMsg) {
+            policyMsg.className = 'alert alert-error';
+            policyMsg.textContent = err.message;
+          }
+        }
+      });
+    }
+
+    if (waitlistEl) {
+      reqJson('/api/manager/tickets/waitlist')
+        .then((data) => {
+          const rows = data.waitlist || [];
+          if (!rows.length) {
+            waitlistEl.innerHTML = '<div class="card-subtle muted">لا توجد طلبات في قائمة الانتظار حالياً.</div>';
+            return;
+          }
+          waitlistEl.innerHTML = rows.map((w) => `
+            <div class="card-subtle row-between" style="flex-wrap:wrap; gap:8px;">
+              <div>
+                <strong>${esc(w.customer_name)}</strong> (${esc(w.customer_phone || '-')}) — ${esc(w.party_title)}
+                <div class="muted" style="font-size:0.84rem;">تذاكر مطلوبة: ${w.tickets_wanted} · الحالة: ${esc(w.status)}</div>
+              </div>
+              <span class="muted" style="font-size:0.82rem;">${esc(w.event_date || '')}</span>
+            </div>
+          `).join('');
+        })
+        .catch(() => {});
+    }
+  }
+
+  function initCustomerLoyaltyAndWaitlist() {
+    const codeEl = document.getElementById('cust-referral-code');
+    const pointsEl = document.getElementById('cust-loyalty-points');
+    const copyBtn = document.getElementById('cust-copy-referral-btn');
+    const waitlistEl = document.getElementById('cust-waitlist-list');
+
+    if (codeEl && pointsEl) {
+      reqJson('/api/loyalty/me')
+        .then((data) => {
+          codeEl.textContent = data.referralCode || '-';
+          pointsEl.textContent = String(data.loyaltyPoints || 0);
+          if (copyBtn && data.referralCode) {
+            copyBtn.addEventListener('click', () => {
+              if (navigator.clipboard) navigator.clipboard.writeText(data.referralCode).catch(() => {});
+              copyBtn.textContent = 'تم النسخ';
+              setTimeout(() => { copyBtn.textContent = 'نسخ الكود'; }, 1500);
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
+    if (waitlistEl) {
+      reqJson('/api/tickets/waitlist/mine')
+        .then((data) => {
+          const rows = data.waitlist || [];
+          if (!rows.length) {
+            waitlistEl.innerHTML = '<div class="card-subtle muted">لست مسجلاً في أي قائمة انتظار حالياً.</div>';
+            return;
+          }
+          waitlistEl.innerHTML = rows.map((w) => `
+            <div class="card-subtle row-between" style="gap:8px; flex-wrap:wrap;">
+              <div>
+                <strong>${esc(w.party_title || 'حفلة')}</strong>
+                <div class="muted" style="font-size:0.82rem;">الحالة: ${w.status === 'notified' ? 'متاحة الآن!' : 'في الانتظار'} · ${w.tickets_wanted} تذكرة</div>
+              </div>
+              ${w.status === 'waiting' ? `<button type="button" class="btn btn-secondary btn-xs wl-cancel-btn" data-id="${w.id}">إلغاء</button>` : ''}
+            </div>
+          `).join('');
+          waitlistEl.querySelectorAll('.wl-cancel-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              await reqJson(`/api/tickets/waitlist/${btn.dataset.id}`, { method: 'DELETE' });
+              initCustomerLoyaltyAndWaitlist();
+            });
+          });
+        })
+        .catch(() => {});
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initVenueAvailability();
     initCustomerPromo();
     initCustomerReviews();
     initManagerBusinessPanels();
+    initManagerAdvancedPanels();
+    initCustomerLoyaltyAndWaitlist();
   });
 })();

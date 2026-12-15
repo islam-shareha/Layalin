@@ -16,15 +16,15 @@
   <meta name="apple-mobile-web-app-title" content="Layalin">
   <title>Layalin | حجز الحفلات والإيفينتات</title>
   <link rel="icon" type="image/jpeg" href="/images/layalin-logo.jpg">
-  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261214">
   <script defer src="/js/crm-catalog.js"></script>
   <script defer src="/js/party-offers.js"></script>
-  <script defer src="/js/i18n.js"></script>
+  <script defer src="/js/i18n.js?v=20261214"></script>
   <script defer src="/js/common.js"></script>
   <script defer src="/js/validators.js"></script>
-  <script defer src="/js/tickets.js"></script>
+  <script defer src="/js/tickets.js?v=20261214b"></script>
   <script defer src="/js/password-reset.js"></script>
-  <script defer src="/js/pages/index.js"></script>
+  <script defer src="/js/pages/index.js?v=20261214"></script>
   <script defer src="/js/business-features.js"></script>
   <script defer src="/js/pwa.js"></script>
 </head>
@@ -36,8 +36,8 @@
         <a class="brand-home" href="/" aria-label="الصفحة الرئيسية" title="الصفحة الرئيسية">
           <img class="brand-logo" data-brand-logo src="/images/layalin-logo.jpg" alt="LAYALIN">
         </a>
-        <span class="brand-portal-label" aria-label="Layalin-Client">Layalin-Client</span>
         <span id="nav-header-username" class="brand-user-label hidden"></span>
+        <span class="brand-portal-label" aria-label="Layalin-Client">Layalin-Client</span>
         <img class="nav-avatar brand-avatar-image hidden" data-brand-avatar alt="الصورة الشخصية للحساب">
       </div>
       <button type="button" class="menu-toggle-btn" data-menu-toggle aria-label="فتح القائمة" aria-expanded="false"><span></span><span></span><span></span></button>
@@ -201,6 +201,14 @@
            ticket controller mounted so carousel cards can open the booking dialog. -->
       <div class="hidden" id="upcoming-parties-list" aria-hidden="true"></div>
 
+      <section class="card stack-md hidden" id="party-offers-section">
+        <div>
+          <h2 class="card-title" style="margin:0;">عروض الحفلات</h2>
+          <span class="muted" style="font-size:0.88rem;">تذاكر حفلات بمواعيدها ونوع الجمهور وسعر التذكرة</span>
+        </div>
+        <div id="party-offers-grid" class="party-offers-grid"></div>
+      </section>
+
       <section class="card stack-sm" id="booking-cta">
       <div class="row-between" style="gap:12px; flex-wrap:wrap;">
         <div>
@@ -259,13 +267,6 @@
             </div>
             <button type="button" class="btn btn-gold" id="open-custom-booking-btn">حجز خاص</button>
           </div>
-          <section class="stack-md hidden" id="party-offers-section">
-            <div>
-              <h2 style="margin:0; font-size:1.25rem;">عروض الحفلات</h2>
-              <span class="muted" style="font-size:0.88rem;">تذاكر حفلات بمواعيدها ونوع الجمهور وسعر التذكرة</span>
-            </div>
-            <div id="party-offers-grid" class="party-offers-grid"></div>
-          </section>
 
           <div id="events-grid" class="events-grid"></div>
           <div id="events-pagination" class="pagination-footer hidden"></div>
@@ -429,11 +430,13 @@
             </div>
 
             <div class="card-subtle stack-sm">
-              <div class="row-between" style="gap:8px; flex-wrap:wrap;">
-                <input class="form-control" id="booking-promo-code" placeholder="كود الخصم (اختياري)" style="flex:1; min-width:140px;">
-                <button type="button" class="btn btn-secondary btn-sm" id="apply-promo-btn">تطبيق الخصم</button>
+              <div id="booking-promo-wrap" class="stack-sm">
+                <div class="row-between" style="gap:8px; flex-wrap:wrap;">
+                  <input class="form-control" id="booking-promo-code" placeholder="كود الخصم (اختياري)" style="flex:1; min-width:140px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="apply-promo-btn">تطبيق الخصم</button>
+                </div>
+                <div id="promo-code-msg" class="alert hidden"></div>
               </div>
-              <div id="promo-code-msg" class="alert hidden"></div>
               <div class="form-group" style="margin:0;">
                 <label class="form-label" for="booking-payment-mode">طريقة السداد</label>
                 <select class="form-control" id="booking-payment-mode">
@@ -480,6 +483,28 @@
         </div>
         <div id="notifications-list" class="stack-sm"></div>
         <div id="notifications-pagination" class="pagination-footer hidden"></div>
+
+        <hr style="border:none; border-top:1px solid var(--border, #e5e7eb); margin:8px 0;">
+        <div id="customer-loyalty-card" class="stack-sm">
+          <h3 style="margin:0; font-size:1rem;">كود الدعوة ونقاط الولاء</h3>
+          <div class="card-subtle" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <div class="muted" style="font-size:0.82rem;">كود دعوتك للأصدقاء</div>
+              <strong id="cust-referral-code">...</strong>
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs" id="cust-copy-referral-btn">نسخ الكود</button>
+          </div>
+          <div class="card-subtle" style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="muted" style="font-size:0.86rem;">رصيد نقاطك الحالي (1 نقطة = 1 ج.م)</span>
+            <strong id="cust-loyalty-points">0</strong>
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border, #e5e7eb); margin:8px 0;">
+        <div id="customer-waitlist-card" class="stack-sm">
+          <h3 style="margin:0; font-size:1rem;">قائمة الانتظار الخاصة بي</h3>
+          <div id="cust-waitlist-list" class="stack-sm"></div>
+        </div>
       </aside>
     </section>
 

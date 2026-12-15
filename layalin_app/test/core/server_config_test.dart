@@ -41,11 +41,11 @@ void main() {
     });
 
     test(
-      'defaultBaseUrl returns 10.0.2.2 for Android and localhost otherwise',
+      'defaultBaseUrl returns LAN IP for Android and localhost otherwise',
       () {
         expect(
           ServerConfig.defaultBaseUrl(isAndroid: true),
-          equals('http://10.0.2.2:3000'),
+          equals('http://192.168.1.7:3000'),
         );
         expect(
           ServerConfig.defaultBaseUrl(isAndroid: false),

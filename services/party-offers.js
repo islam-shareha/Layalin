@@ -12,7 +12,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { getCloudinaryConfig, uploadImageToCloudinary } = require('./cloudinary');
+const { getCloudinaryConfig, uploadImageToCloudinary, deleteImageFromCloudinary } = require('./cloudinary');
 
 const UPLOAD_DIR = path.join(__dirname, '..', 'photos', 'uploads');
 const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
@@ -198,6 +198,23 @@ const OFFER_COLUMNS = `id, venue_name, to_char(event_date, 'YYYY-MM-DD') AS even
   event_time, audience, ticket_price::float8 AS ticket_price, ticket_limit, image_url, is_active,
   created_by, created_at`;
 
+async function removeOfferImage(imageUrl) {
+  const url = String(imageUrl || '');
+  if (!url) return;
+  if (/^https?:\/\/res\.cloudinary\.com\//i.test(url)) {
+    await deleteImageFromCloudinary(url);
+    return;
+  }
+  if (!url.startsWith('/photos/uploads/')) return;
+  const name = path.basename(url);
+  if (!/^offer-[A-Za-z0-9.\-]+$/.test(name)) return;
+  try {
+    fs.unlinkSync(path.join(UPLOAD_DIR, name));
+  } catch (_err) {
+    // Already gone.
+  }
+}
+
 module.exports = {
   AUDIENCES,
   AUDIENCE_LABELS,
@@ -205,6 +222,7 @@ module.exports = {
   OFFER_COLUMNS,
   saveImageDataUrl,
   saveOfferImage,
+  removeOfferImage,
   validateOfferInput,
   shapeOffer
 };

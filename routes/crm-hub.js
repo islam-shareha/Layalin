@@ -10,6 +10,7 @@
 const express = require('express');
 const { getPool } = require('../db/pool');
 const { requireRole } = require('../middleware/auth');
+const { requireVisibility } = require('../middleware/visibility');
 const crm = require('../services/crm');
 
 const router = express.Router();
@@ -27,7 +28,7 @@ const REMINDER_SELECT = `
 // Customers
 // ---------------------------------------------------------------------------
 
-router.get('/crm/customers', requireRole('manager', 'staff'), async (req, res, next) => {
+router.get('/crm/customers', requireRole('manager', 'staff'), requireVisibility('staff', 'crm'), async (req, res, next) => {
   try {
     const pool = getPool();
     const result = await crm.listCustomers(pool, {
@@ -43,7 +44,7 @@ router.get('/crm/customers', requireRole('manager', 'staff'), async (req, res, n
   }
 });
 
-router.get('/crm/customers/:id', requireRole('manager', 'staff'), async (req, res, next) => {
+router.get('/crm/customers/:id', requireRole('manager', 'staff'), requireVisibility('staff', 'crm'), async (req, res, next) => {
   try {
     const pool = getPool();
     const profile = await crm.customerProfile(pool, req.params.id);
@@ -54,7 +55,7 @@ router.get('/crm/customers/:id', requireRole('manager', 'staff'), async (req, re
   }
 });
 
-router.post('/crm/customers', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/crm/customers', requireRole('manager', 'staff'), requireVisibility('staff', 'crm'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const fullName = String(body.fullName || '').trim();
@@ -76,7 +77,7 @@ router.post('/crm/customers', requireRole('manager', 'staff'), async (req, res, 
   }
 });
 
-router.post('/crm/customers/:id/interactions', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/crm/customers/:id/interactions', requireRole('manager', 'staff'), requireVisibility('staff', 'crm'), async (req, res, next) => {
   const pool = getPool();
   const client = await pool.connect();
   try {
@@ -133,7 +134,7 @@ router.post('/crm/customers/:id/interactions', requireRole('manager', 'staff'), 
 // Payments (deposit, installments, final payment, refunds)
 // ---------------------------------------------------------------------------
 
-router.get('/bookings/:id/payments', requireRole('manager', 'staff'), async (req, res, next) => {
+router.get('/bookings/:id/payments', requireRole('manager', 'staff'), requireVisibility('staff', 'crm'), async (req, res, next) => {
   try {
     const bookingId = Number(req.params.id);
     if (!Number.isInteger(bookingId) || bookingId <= 0) {
@@ -321,7 +322,7 @@ router.patch('/manager/bookings/:id/status', requireRole('manager'), async (req,
 // Reminders queue
 // ---------------------------------------------------------------------------
 
-router.get('/crm/reminders', requireRole('manager', 'staff'), async (req, res, next) => {
+router.get('/crm/reminders', requireRole('manager', 'staff'), requireVisibility('staff', 'crm'), async (req, res, next) => {
   try {
     const pool = getPool();
     await crm.generateReminders(pool, {});
@@ -373,7 +374,7 @@ router.get('/crm/reminders', requireRole('manager', 'staff'), async (req, res, n
   }
 });
 
-router.patch('/crm/reminders/:id', requireRole('manager', 'staff'), async (req, res, next) => {
+router.patch('/crm/reminders/:id', requireRole('manager', 'staff'), requireVisibility('staff', 'crm'), async (req, res, next) => {
   try {
     const reminderId = Number(req.params.id);
     const status = String((req.body || {}).status || 'done').trim();

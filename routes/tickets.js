@@ -29,10 +29,23 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { getPool } = require('../db/pool');
 const { requireRole } = require('../middleware/auth');
+const { requireVisibility, isCustomerRole, isClientViewer, VISIBILITY_BLOCKED_MSG } = require('../middleware/visibility');
+const { getPortalVisibility } = require('../services/portal-visibility');
 const ticketPayments = require('../services/ticket-payments');
 const { issuePasses, passesFor } = require('../services/ticket-passes');
 const { settledByLabel } = require('../services/ticket-settlement');
 const paymob = require('../services/paymob');
+const {
+  decodeCursor,
+  parseLimit,
+  sliceCursorPage,
+  parseCursorPositiveBigint
+} = require('../services/pagination');
+const { evaluatePromoCode } = require('./promos-reviews');
+const { validateImageDataUrl } = require('../services/upload-validation');
+const { getCloudinaryConfig, uploadImageToCloudinary } = require('../services/cloudinary');
+const waitlist = require('../services/waitlist');
+const loyalty = require('../services/loyalty');
 const { processPaymobTransaction } = require('./ticket-webhooks');
 
 const router = express.Router();
@@ -93,17 +106,11 @@ function cleanMethod(value) {
   return method === 'fawry' || method === 'instapay' || method === 'paymob' ? method : '';
 }
 
-// Same validation the other uploads use: a data URL, JPG/PNG/WEBP/GIF, up to 6MB.
-function saveTransferImage(imageData) {
-  const raw = String(imageData || '').trim();
-  const match = raw.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i);
-  if (!match) {
-    throw httpError(400, 'ارفع صورة التحويل بصيغة JPG أو PNG أو WEBP.');
-  }
-  const ext = ALLOWED_IMAGE_EXTS[match[1].toLowerCase()] || 'jpg';
-  const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
-  if (!buffer.length || buffer.length > MAX_UPLOAD_BYTES) {
-    throw httpError(400, 'حجم صورة التحويل يجب أن لا يتجاوز 6 ميجابايت.');
+// Same validation the other uploads use: a data URL, JPG/PNG/WEBP/GIF, up to 6MB + magic bytes.
+async function saveTransferImage(imageData) {
+  const { raw, ext, buffer } = validateImageDataUrl(imageData, 'ارفع صورة التحويل بصيغة JPG أو PNG أو WEBP.');
+  if (getCloudinaryConfig().enabled) {
+    return uploadImageToCloudinary(raw);
   }
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
   const filename = `transfer-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
@@ -139,6 +146,24 @@ const UPCOMING_SQL = `
 router.get('/tickets/upcoming', async (req, res, next) => {
   try {
     const pool = getPool();
+    if (isClientViewer(req)) {
+      const vis = await getPortalVisibility(pool);
+      if (!vis.client.gallery && !vis.client.party_offers) {
+        const settings = await readSettings(pool);
+        const providers = ticketPayments.providerStatus();
+        const paymobStatus = paymob.providerStatus();
+        return res.json({
+          events: [],
+          settings,
+          providers: Object.assign({}, providers, { paymob: paymobStatus }),
+          payableMethods: {
+            instapay: true,
+            fawry: Boolean(providers.fawry.live),
+            paymob: paymobStatus.configured
+          }
+        });
+      }
+    }
     const [list, settings] = await Promise.all([pool.query(UPCOMING_SQL), readSettings(pool)]);
     const events = list.rows.map((row) => ({
       id: Number(row.id),
@@ -248,7 +273,7 @@ router.patch('/tickets/events/:id', requireRole('manager'), async (req, res, nex
   }
 });
 
-router.get('/tickets/customers', requireRole('manager', 'staff'), async (req, res, next) => {
+router.get('/tickets/customers', requireRole('manager', 'staff'), requireVisibility('staff', 'tickets'), async (req, res, next) => {
   try {
     const pool = getPool();
     const term = String(req.query.q || '').trim();
@@ -331,8 +356,11 @@ async function createTicketBooking(db, options) {
   }
   // A party offer is itself the ticket item when it is not tied to an events row:
   // its own ticket_price is what the customer pays, and the same QR pass is issued.
+  // Lock the parent event/offer row for the duration of this transaction so two
+  // concurrent requests for the last ticket serialize instead of overselling.
   let event = null;
   if (hasOffer) {
+    await db.query('SELECT id FROM party_offers WHERE id = $1 FOR UPDATE', [offerId]);
     const offer = await loadOfferItem(db, offerId);
     if (!offer || !offer.is_active) throw httpError(404, 'العرض غير موجود.');
     if (Number(offer.ticket_price) <= 0) throw httpError(400, 'سعر التذكرة للعرض ده لسه مش متحدد.');
@@ -355,6 +383,7 @@ async function createTicketBooking(db, options) {
       throw httpError(400, remainingMessage(offerRemaining, tickets));
     }
   } else {
+    await db.query('SELECT id FROM events WHERE id = $1 FOR UPDATE', [eventId]);
     event = await loadTicketEvent(db, eventId);
     if (!event) throw httpError(404, 'الحفلة غير موجودة.');
     if (!event.tickets_enabled) throw httpError(400, 'بيع التذاكر مقفول للحفلة دي.');
@@ -371,16 +400,39 @@ async function createTicketBooking(db, options) {
     if (ticketPayments.isLive('instapay')) {
       // The gateway confirms through its webhook, so no screenshot is required;
       // one is still stored if the customer happened to attach it.
-      if (String(opts.transferImage || '').trim()) transferImage = saveTransferImage(opts.transferImage);
+      if (String(opts.transferImage || '').trim()) transferImage = await saveTransferImage(opts.transferImage);
     } else {
       if (!String(opts.transferImage || '').trim()) {
         throw httpError(400, 'ارفع صورة تحويل انستا باي الأول عشان الطلب يتسجل.');
       }
-      transferImage = saveTransferImage(opts.transferImage);
+      transferImage = await saveTransferImage(opts.transferImage);
     }
   }
 
-  const amount = Number(event.ticket_price) * tickets;
+  const baseAmount = Number(event.ticket_price) * tickets;
+  let amount = baseAmount;
+  let promoCodeApplied = '';
+  let discountAmount = 0;
+  const rawPromoCode = String(opts.promoCode || '').trim();
+  if (rawPromoCode) {
+    const promoCheck = await evaluatePromoCode(db, { code: rawPromoCode, orderAmount: baseAmount });
+    if (!promoCheck.ok) {
+      throw httpError(promoCheck.status || 400, promoCheck.error);
+    }
+    amount = promoCheck.finalAmount;
+    promoCodeApplied = promoCheck.code;
+    discountAmount = promoCheck.discountAmount;
+    await db.query('UPDATE promo_codes SET used_count = used_count + 1 WHERE id = $1', [promoCheck.promoId]);
+  }
+
+  const loyaltyResult = await loyalty.applyLoyaltyAndReferral(db, {
+    userId: opts.userId || null,
+    orderAmount: amount,
+    referralCode: opts.referralCode,
+    redeemPoints: opts.redeemPoints
+  });
+  amount = loyaltyResult.finalAmount;
+
   const bookingCode = `TKT-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const customerName = String(opts.customerName || '').trim() || 'عميل';
   const customerPhone = String(opts.customerPhone || '').trim();
@@ -388,12 +440,14 @@ async function createTicketBooking(db, options) {
   const inserted = await db.query(
     `INSERT INTO bookings (
        booking_code, user_id, event_id, booking_type, party_title, requested_date,
-       guest_count, client_name, client_phone, customer_notes, total_price, status,
-       ticket_count, payment_method, payment_status, payment_reference, transfer_image, offer_id
+       guest_count, client_name, client_phone, customer_notes, total_price, promo_code, discount_amount, status,
+       ticket_count, payment_method, payment_status, payment_reference, transfer_image, offer_id,
+       referral_code_used, loyalty_points_used, loyalty_discount_amount
      )
-     VALUES ($1, $2, $3, 'ticket', $4, $5, $6, $7, $8, $9, $10, 'pending_manager', $6, $11, 'pending', $12, $13, $14)
+     VALUES ($1, $2, $3, 'ticket', $4, $5, $6, $7, $8, $9, $10, $11, $12, 'pending_manager', $6, $13, 'pending', $14, $15, $16, $17, $18, $19)
      RETURNING id, booking_code, party_title, to_char(requested_date, 'YYYY-MM-DD') AS requested_date,
-               guest_count, ticket_count, total_price::float8 AS total_price, status,
+               guest_count, ticket_count, total_price::float8 AS total_price, promo_code, discount_amount::float8 AS discount_amount,
+               referral_code_used, loyalty_points_used, loyalty_discount_amount::float8 AS loyalty_discount_amount, status,
                payment_method, payment_status, payment_reference, transfer_image, created_at`,
     [
       bookingCode,
@@ -406,13 +460,25 @@ async function createTicketBooking(db, options) {
       customerPhone,
       String(opts.notes || '').trim(),
       amount,
+      promoCodeApplied,
+      discountAmount,
       method,
       '',
       transferImage,
-      event.offer_id || null
+      event.offer_id || null,
+      loyaltyResult.referralCodeUsed,
+      loyaltyResult.pointsUsed,
+      loyaltyResult.totalLoyaltyDiscount
     ]
   );
   const booking = inserted.rows[0];
+  await loyalty.commitLoyaltyAndReferral(db, {
+    userId: opts.userId || null,
+    bookingId: booking.id,
+    referralCodeUsed: loyaltyResult.referralCodeUsed,
+    referrerId: loyaltyResult.referrerId,
+    pointsUsed: loyaltyResult.pointsUsed
+  });
 
   const settings = await readSettings(db);
   const base = String(opts.publicBaseUrl || process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
@@ -475,6 +541,18 @@ router.post('/tickets', async (req, res, next) => {
   try {
     if (!req.user) throw httpError(401, 'سجّل الدخول الأول عشان تحجز تذكرة.');
     const body = req.body || {};
+    if (isCustomerRole(req)) {
+      const vis = await getPortalVisibility(client);
+      if (!vis.client.gallery && !vis.client.party_offers) {
+        throw httpError(403, VISIBILITY_BLOCKED_MSG);
+      }
+      if (body.offerId && !vis.client.party_offers) {
+        throw httpError(403, VISIBILITY_BLOCKED_MSG);
+      }
+      if (String(body.promoCode || '').trim() && !vis.client.promo_code) {
+        throw httpError(403, VISIBILITY_BLOCKED_MSG);
+      }
+    }
     await client.query('BEGIN');
     const customerRow = await client.query(
       'SELECT id, full_name, phone, email FROM customers WHERE user_id = $1 LIMIT 1',
@@ -494,6 +572,9 @@ router.post('/tickets', async (req, res, next) => {
       transferImage: body.transferImage,
       allowPaymob: true,
       publicBaseUrl: String(process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, ''),
+      promoCode: body.promoCode,
+      referralCode: body.referralCode,
+      redeemPoints: body.redeemPoints,
       notes: body.notes
     });
     if (!created.payment.redirectUrl && body.method === 'paymob') {
@@ -519,7 +600,7 @@ router.post('/tickets', async (req, res, next) => {
 
 // Manager / staff: same flow for a chosen customer, and the payment is recorded
 // as paid, which is what issues the QR passes.
-router.post('/tickets/collect', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/tickets/collect', requireRole('manager', 'staff'), requireVisibility('staff', 'tickets'), async (req, res, next) => {
   const client = await getPool().connect();
   try {
     const body = req.body || {};
@@ -547,6 +628,9 @@ router.post('/tickets/collect', requireRole('manager', 'staff'), async (req, res
       customerEmail: customer.email,
       transferImage: body.transferImage,
       allowManualFawry: true,
+      promoCode: body.promoCode,
+      referralCode: body.referralCode,
+      redeemPoints: body.redeemPoints,
       notes: body.notes
     });
     if (created.payment && created.payment.mode === 'live') throw httpError(400, 'Live checkout is not supported for desk collection.');
@@ -601,7 +685,7 @@ router.post('/tickets/collect', requireRole('manager', 'staff'), async (req, res
 
 // Manager confirms a pending ticket payment (InstaPay transfer image or a Fawry
 // reference), which is the only place a ticket gets its QR passes.
-router.post('/tickets/:id/confirm', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/tickets/:id/confirm', requireRole('manager', 'staff'), requireVisibility('staff', 'tickets'), async (req, res, next) => {
   const client = await getPool().connect();
   try {
     const bookingId = Number(req.params.id);
@@ -698,7 +782,7 @@ router.post('/tickets/:id/confirm', requireRole('manager', 'staff'), async (req,
   }
 });
 
-router.get('/tickets/pending', requireRole('manager', 'staff'), async (req, res, next) => {
+router.get('/tickets/pending', requireRole('manager', 'staff'), requireVisibility('staff', 'tickets'), async (req, res, next) => {
   try {
     const pool = getPool();
     const result = await pool.query(
@@ -744,8 +828,9 @@ router.get('/tickets/register', requireRole('manager'), async (req, res, next) =
     const term = String(req.query.q || '').trim();
     const status = String(req.query.status || '').trim();
     const party = String(req.query.party || '').trim();
-    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 200);
-    const offset = Math.max(Number(req.query.offset) || 0, 0);
+    const limit = parseLimit(req.query.limit, 100, 200);
+    const cursor = decodeCursor(req.query.cursor, ['createdAt', 'id']);
+    const offset = cursor ? 0 : Math.max(Number(req.query.offset) || 0, 0);
 
     const params = [];
     const where = ["b.booking_type = 'ticket'"];
@@ -766,9 +851,19 @@ router.get('/tickets/register', requireRole('manager'), async (req, res, next) =
       }
     }
     const whereSql = `WHERE ${where.join(' AND ')}`;
+    const listWhere = where.slice();
+    const listParams = params.slice();
+    if (cursor) {
+      const cursorId = parseCursorPositiveBigint(cursor.id);
+      const cursorCreated = String(cursor.createdAt || '');
+      listParams.push(cursorCreated, cursorId);
+      listWhere.push(`(b.created_at, b.id) < ($${listParams.length - 1}::timestamptz, $${listParams.length}::bigint)`);
+    }
+    const listWhereSql = `WHERE ${listWhere.join(' AND ')}`;
 
-    const limitParam = params.length + 1;
-    const offsetParam = params.length + 2;
+    const limitParam = listParams.length + 1;
+    const offsetClause = !cursor && offset > 0 ? ` OFFSET $${listParams.length + 2}` : '';
+    const queryParams = !cursor && offset > 0 ? listParams.concat([limit + 1, offset]) : listParams.concat([limit + 1]);
     const listSql = `
       SELECT b.id, b.booking_code, b.party_title, b.event_id, b.offer_id,
              b.ticket_count, b.total_price::float8 AS total_price,
@@ -781,12 +876,12 @@ router.get('/tickets/register', requireRole('manager'), async (req, res, next) =
              e.time_slot, e.venue_name
         FROM bookings b
         LEFT JOIN events e ON e.id = b.event_id
-        ${whereSql}
+        ${listWhereSql}
        ORDER BY b.created_at DESC, b.id DESC
-       LIMIT $${limitParam} OFFSET $${offsetParam}`;
+       LIMIT $${limitParam}${offsetClause}`;
 
     const [list, count, summary, parties] = await Promise.all([
-      pool.query(listSql, params.concat([limit, offset])),
+      pool.query(listSql, queryParams),
       pool.query(`SELECT count(*)::int AS total FROM bookings b ${whereSql}`, params),
       pool.query(
         `SELECT count(*)::int AS bookings,
@@ -809,7 +904,11 @@ router.get('/tickets/register', requireRole('manager'), async (req, res, next) =
       )
     ]);
 
-    const tickets = list.rows.map((row) => Object.assign({}, row, {
+    const page = sliceCursorPage(list.rows, limit, (row) => ({
+      createdAt: new Date(row.created_at).toISOString(),
+      id: Number(row.id)
+    }));
+    const tickets = page.items.map((row) => Object.assign({}, row, {
       id: Number(row.id),
       event_id: row.event_id ? Number(row.event_id) : null,
       offer_id: row.offer_id ? Number(row.offer_id) : null,
@@ -844,6 +943,7 @@ router.get('/tickets/register', requireRole('manager'), async (req, res, next) =
       total: count.rows[0] ? Number(count.rows[0].total) : 0,
       limit,
       offset,
+      pagination: page.pagination,
       summary: {
         bookings: Number(summaryRow.bookings) || 0,
         tickets: Number(summaryRow.tickets) || 0,
@@ -910,6 +1010,12 @@ router.get('/tickets/mine', async (req, res, next) => {
   try {
     if (!req.user) return res.json({ tickets: [] });
     const pool = getPool();
+    if (isCustomerRole(req)) {
+      const vis = await getPortalVisibility(pool);
+      if (!vis.client.my_bookings) {
+        return res.status(403).json({ error: VISIBILITY_BLOCKED_MSG });
+      }
+    }
     const result = await pool.query(
       `SELECT b.id, b.booking_code, b.party_title, b.ticket_count, b.total_price::float8 AS total_price,
               b.payment_method, b.payment_status, b.status,
@@ -972,6 +1078,57 @@ router.get('/tickets/mine', async (req, res, next) => {
       });
     }
     return res.json({ tickets });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Waitlist for sold-out parties
+// ---------------------------------------------------------------------------
+router.post('/tickets/waitlist', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const result = await waitlist.joinWaitlist(getPool(), {
+      userId: req.user.id,
+      eventId: body.eventId,
+      offerId: body.offerId,
+      ticketsWanted: body.ticketsWanted
+    });
+    return res.status(result.alreadyWaiting ? 200 : 201).json(result);
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    return next(err);
+  }
+});
+
+router.delete('/tickets/waitlist/:id', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+  try {
+    const result = await waitlist.leaveWaitlist(getPool(), {
+      userId: req.user.id,
+      waitlistId: req.params.id
+    });
+    return res.json(result);
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    return next(err);
+  }
+});
+
+router.get('/tickets/waitlist/mine', async (req, res, next) => {
+  try {
+    if (!req.user) return res.json({ waitlist: [] });
+    const entries = await waitlist.listUserWaitlist(getPool(), req.user.id);
+    return res.json({ waitlist: entries });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/manager/tickets/waitlist', requireRole('manager', 'staff'), async (_req, res, next) => {
+  try {
+    const entries = await waitlist.listManagerWaitlist(getPool());
+    return res.json({ waitlist: entries });
   } catch (err) {
     return next(err);
   }

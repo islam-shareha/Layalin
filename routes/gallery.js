@@ -10,12 +10,21 @@ const express = require('express');
 const { getPool } = require('../db/pool');
 const { requireRole } = require('../middleware/auth');
 const gallery = require('../services/gallery');
+const { getPortalVisibility } = require('../services/portal-visibility');
+const { isClientViewer } = require('../middleware/visibility');
 
 const router = express.Router();
 
 router.get('/gallery', async (req, res, next) => {
   try {
-    const result = await getPool().query(
+    const pool = getPool();
+    if (isClientViewer(req)) {
+      const vis = await getPortalVisibility(pool);
+      if (!vis.client.gallery) {
+        return res.json({ photos: [] });
+      }
+    }
+    const result = await pool.query(
       `SELECT ${gallery.GALLERY_COLUMNS} FROM gallery_photos ORDER BY sort_order ASC, id ASC`
     );
     return res.json({ photos: result.rows.map(gallery.shapePhoto) });
@@ -53,7 +62,7 @@ router.delete('/gallery/:id', requireRole('manager'), async (req, res, next) => 
     if (deleted.rowCount === 0) {
       return res.status(404).json({ error: 'الصورة غير موجودة.' });
     }
-    gallery.removeUploadedFile(deleted.rows[0].image_url);
+    await gallery.removeUploadedFile(deleted.rows[0].image_url);
     return res.json({ deleted: true, id });
   } catch (err) {
     return next(err);

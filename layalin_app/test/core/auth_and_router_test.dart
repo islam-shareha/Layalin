@@ -944,7 +944,7 @@ void main() {
     });
 
     testWidgets(
-      'ServerUrlDialog Reset Default restores Android 10.0.2.2 URL on Android',
+      'ServerUrlDialog Reset Default restores Android LAN URL on Android',
       (tester) async {
         final prefs = await SharedPreferences.getInstance();
         final androidConfig = ServerConfig(prefs, isAndroid: true);
@@ -979,7 +979,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('server_url_save_button')));
         await tester.pumpAndSettle();
 
-        expect(androidConfig.baseUrl, equals('http://10.0.2.2:3000'));
+        expect(androidConfig.baseUrl, equals('http://192.168.1.7:3000'));
       },
     );
 

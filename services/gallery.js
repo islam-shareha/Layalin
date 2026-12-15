@@ -13,6 +13,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { saveImageDataUrl } = require('./party-offers');
+const { deleteImageFromCloudinary } = require('./cloudinary');
 
 const UPLOAD_DIR = path.join(__dirname, '..', 'photos', 'uploads');
 const MAX_CAPTION = 120;
@@ -52,8 +53,13 @@ function shapePhoto(row) {
  * Only files this app uploaded are deleted from disk. The hall photos that came
  * with the project are rows pointing at /photos/... and are left alone.
  */
-function removeUploadedFile(imageUrl) {
+async function removeUploadedFile(imageUrl) {
   const url = String(imageUrl || '');
+  if (!url) return;
+  if (/^https?:\/\/res\.cloudinary\.com\//i.test(url)) {
+    await deleteImageFromCloudinary(url);
+    return;
+  }
   if (!url.startsWith('/photos/uploads/')) return;
   const name = path.basename(url);
   if (!/^gallery-[A-Za-z0-9.\-]+$/.test(name)) return;

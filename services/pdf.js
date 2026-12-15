@@ -93,25 +93,14 @@ async function buildGuestPassPdf(passData) {
       doc.image(LAYALIN_LOGO_PATH, 32, 30, { width: 44, height: 44 });
     }
 
-    // The title reads «Layalin لحجز الحفلات». The brand and the Arabic phrase are
-    // drawn as two runs, Arabic on the left and the brand on the right, because a
-    // single run loses the space where the two scripts meet.
-    doc.fillColor('#FFFFFF').font(boldFont).fontSize(17);
-    const passTitleArabic = shapeArabicForPdf('لحجز الحفلات').replace(/ /g, '\u00A0');
-    const passTitleBrand = 'Layalin';
-    const passTitleGap = 9;
-    const passTitleWidth = doc.widthOfString(passTitleArabic) + passTitleGap + doc.widthOfString(passTitleBrand);
-    const passTitleLeft = Math.max(84, (doc.page.width - passTitleWidth) / 2);
-    doc.text(passTitleArabic, passTitleLeft, 36, { lineBreak: false });
-    doc.text(passTitleBrand, passTitleLeft + doc.widthOfString(passTitleArabic) + passTitleGap, 36, { lineBreak: false });
+    doc.fillColor('#FFFFFF').font(boldFont).fontSize(17)
+      .text('Layalin Event Booking', 84, 34, { align: 'center', width: doc.page.width - 136 });
 
     doc.font(regularFont).fontSize(10)
-      .text(shapeArabicForPdf('بطاقة دعوة إلكترونية شخصية').replace(/ /g, '\u00A0'), 32, 58, { align: 'center', width: doc.page.width - 64 });
+      .text('Personal Digital Invitation Pass', 32, 58, { align: 'center', width: doc.page.width - 64 });
 
-    // A non-breaking space keeps the spaces around the slash; a plain one is
-    // swallowed next to the Arabic words.
     doc.fillColor('#B8862D').font(boldFont).fontSize(11)
-      .text(shapeArabicForPdf('اسم المدعو / الضيف').replace(/ /g, '\u00A0'), 36, 98, { align: 'center', width: doc.page.width - 72 });
+      .text('Guest Name', 36, 98, { align: 'center', width: doc.page.width - 72 });
 
     // The guest name is Arabic and can be long, so it is laid out word by word
     // and everything under it moves down when it needs a second line.
@@ -141,10 +130,10 @@ async function buildGuestPassPdf(passData) {
     const titleHeight = measureValue(doc, passData.partyTitle, innerW, lineGap);
     doc.font(regularFont).fontSize(10.5);
     const detailTexts = [
-      `القاعة: ${passData.venueName}`,
-      `التاريخ: ${formatPassDate(passData.requestedDate)} | ${passData.timeSlot}`,
-      `رقم الحجز: ${passData.bookingCode}`,
-      `صاحب الحجز: ${passData.customerName}`
+      `Venue: ${passData.venueName}`,
+      `Date: ${formatPassDate(passData.requestedDate)} | ${passData.timeSlot}`,
+      `Booking Code: ${passData.bookingCode}`,
+      `Booked By: ${passData.customerName}`
     ];
     const detailHeights = detailTexts.map((line) => measureValue(doc, line, innerW, lineGap));
     const detailGap = 5;
@@ -164,8 +153,8 @@ async function buildGuestPassPdf(passData) {
       detailY += detailHeights[i] + detailGap;
     });
 
-    doc.fillColor('#55635E').font(regularFont).fontSize(9);
-    drawValue(doc, 'يرجى إبراز هذا الكود عند البوابة للمسح بالكاميرا', 36, boxTop + boxHeight + 16, doc.page.width - 72, lineGap, 'center');
+    doc.fillColor('#55635E').font(regularFont).fontSize(9)
+      .text('Please present this QR code at the gate for verification.', 36, boxTop + boxHeight + 16, { align: 'center', width: doc.page.width - 72 });
 
     doc.end();
   });
@@ -522,46 +511,46 @@ async function buildOfferSummaryPdf(ev, options) {
       doc.image(LAYALIN_LOGO_PATH, 44, 42, { width: 52, height: 52 });
     }
 
-    doc.fillColor('#FFFFFF').font(boldFont).fontSize(16);
-    drawValue(doc, 'تفاصيل عرض الباقة / الإيفينت — Layalin', 104, 48, doc.page.width - 208, 0, 'center');
+    doc.fillColor('#FFFFFF').font(boldFont).fontSize(16)
+      .text('Package / Event Offer — Layalin', 104, 48, { align: 'center', width: doc.page.width - 208 });
     doc.fillColor('#FDBA74').font(regularFont).fontSize(11);
-    drawValue(doc, ev.category || 'عرض باقة', 120, 74, doc.page.width - 240, 0, 'center');
+    drawValue(doc, ev.category || 'Package Offer', 120, 74, doc.page.width - 240, 0, 'center');
 
     let y = 128;
     const rows = [
-      ['اسم الباقة / العرض', ev.title || '-'],
-      ['المكان / القاعة', ev.venue_name || '-'],
-      ['التصنيف', ev.category || '-'],
-      ['السعة القصوى', `${ev.capacity || 0} فرد`],
-      ['عدد الكراسي', `${ev.chairs_count || 0} كرسي`],
-      ['الفترة / الوقت', ev.time_slot || 'حسب الاتفاق'],
-      ['سعر التصوير الإضافي', `${Number(ev.photography_price || 0).toLocaleString('en-US')} ج.م`],
-      ['السعر الأساسي للعرض', `${Number(ev.price || 0).toLocaleString('en-US')} ج.م`]
+      ['Offer Name', ev.title || '-'],
+      ['Venue / Hall', ev.venue_name || '-'],
+      ['Category', ev.category || '-'],
+      ['Max Capacity', `${ev.capacity || 0} Guests`],
+      ['Chairs Count', `${ev.chairs_count || 0} Chairs`],
+      ['Time Slot', formatBookingSlotEnglish(ev.time_slot) || 'By Agreement'],
+      ['Photography Price', `${Number(ev.photography_price || 0).toLocaleString('en-US')} EGP`],
+      ['Base Offer Price', `${Number(ev.price || 0).toLocaleString('en-US')} EGP`]
     ];
 
     for (const [label, val] of rows) {
       doc.roundedRect(40, y, doc.page.width - 80, 36, 6).fill('#F8FAFC');
-      doc.fillColor('#EA580C').font(boldFont).fontSize(11);
-      drawValue(doc, label, doc.page.width - 210, y + 10, 155, 0, 'right');
+      doc.fillColor('#EA580C').font(boldFont).fontSize(11)
+        .text(label, 54, y + 10, { align: 'left', width: 155 });
       doc.fillColor('#0F172A').font(regularFont).fontSize(11);
-      drawValue(doc, val, 52, y + 10, doc.page.width - 270, 0);
+      drawValue(doc, val, 220, y + 10, doc.page.width - 274, 0, 'left');
       y += 44;
     }
 
     y += 8;
-    doc.fillColor('#EA580C').font(boldFont).fontSize(12);
-    drawValue(doc, 'وصف ومواصفات الباقة:', 40, y, doc.page.width - 80, 0, 'right');
+    doc.fillColor('#EA580C').font(boldFont).fontSize(12)
+      .text('Package Description & Specs:', 40, y, { align: 'left', width: doc.page.width - 80 });
     y += 22;
 
     doc.roundedRect(40, y, doc.page.width - 80, 180, 8).fill('#FFF7ED');
     doc.fillColor('#1E293B').font(regularFont).fontSize(10.5);
-    drawValue(doc, ev.description || '-', 54, y + 14, doc.page.width - 108, 5, 'right');
+    drawValue(doc, ev.description || '-', 54, y + 14, doc.page.width - 108, 5, 'left');
 
-    doc.fillColor('#64748B').font(regularFont).fontSize(9.5);
-    drawValue(doc, 'تم إصدار هذا المستند تلقائياً من منصة Layalin', 40, doc.page.height - 62, doc.page.width - 80, 0, 'center');
+    doc.fillColor('#64748B').font(regularFont).fontSize(9.5)
+      .text('Generated automatically by Layalin Booking Platform', 40, doc.page.height - 62, { align: 'center', width: doc.page.width - 80 });
     if (isDraft) {
-      doc.fillColor('#B45309').font(boldFont).fontSize(10);
-      drawValue(doc, 'مسودة — لم يتم حفظ العرض بعد', 40, doc.page.height - 80, doc.page.width - 80, 0, 'center');
+      doc.fillColor('#B45309').font(boldFont).fontSize(10)
+        .text('DRAFT — Offer not saved yet', 40, doc.page.height - 80, { align: 'center', width: doc.page.width - 80 });
     }
 
     doc.end();
@@ -818,11 +807,96 @@ async function buildCrmTaskSummaryPdf(task) {
   });
 }
 
+async function buildTableReportPdf({ title, subtitle = '', headers = [], rows = [] }) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 28 });
+    const chunks = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const { regularFont, boldFont } = registerArabicFonts(doc);
+    const pageW = doc.page.width - 56;
+    const colCount = Math.max(1, headers.length);
+    const colW = pageW / colCount;
+    const headerBarH = 34;
+
+    const drawHeader = () => {
+      doc.rect(28, 24, pageW, 56).fill('#0B0912');
+      if (fs.existsSync(LAYALIN_LOGO_PATH)) {
+        doc.image(LAYALIN_LOGO_PATH, 38, 31, { width: 42, height: 42 });
+      }
+      doc.fillColor('#FFFFFF').font(boldFont).fontSize(12)
+        .text('LAYALIN', 88, 37, { lineBreak: false });
+      doc.fillColor('#FDBA74').font(regularFont).fontSize(8.5)
+        .text('Party & Event Booking', 88, 53, { lineBreak: false });
+
+      doc.fillColor('#FFFFFF').font(boldFont).fontSize(13);
+      drawValue(doc, title, 220, 31, pageW - 204, 2, 'right');
+      if (subtitle) {
+        doc.fillColor('#FDBA74').font(regularFont).fontSize(9.5);
+        drawValue(doc, subtitle, 220, 52, pageW - 204, 2, 'right');
+      }
+
+      const y = 88;
+      doc.rect(28, y, pageW, headerBarH).fill('#1B4D3E');
+      doc.fillColor('#FFFFFF').font(boldFont).fontSize(7.5);
+      headers.forEach((h, idx) => {
+        const x = 28 + idx * colW;
+        const textH = measureValue(doc, String(h), colW - 8, 2);
+        const topPad = Math.max(4, (headerBarH - textH) / 2);
+        drawValue(doc, String(h), x + 4, y + topPad, colW - 8, 2, 'center');
+      });
+      return y + headerBarH + 2;
+    };
+
+    let y = drawHeader();
+    if (!rows.length) {
+      doc.fillColor('#475569').font(regularFont).fontSize(10.5)
+        .text('No records found for this period.', 28, y + 18, { align: 'center', width: pageW });
+      doc.end();
+      return;
+    }
+
+    rows.forEach((row, rIdx) => {
+      doc.font(regularFont).fontSize(7.5);
+      let rowH = 22;
+      row.forEach((cell) => {
+        const str = cell == null ? '' : String(cell);
+        if (str) {
+          const h = measureValue(doc, str, colW - 8, 2) + 10;
+          if (h > rowH) rowH = Math.min(54, h);
+        }
+      });
+
+      if (y + rowH > doc.page.height - 36) {
+        doc.addPage();
+        y = drawHeader();
+      }
+      if (rIdx % 2 === 1) {
+        doc.rect(28, y, pageW, rowH).fill('#F8FAFC');
+      }
+      doc.rect(28, y, pageW, rowH).lineWidth(0.4).stroke('#E2E8F0');
+
+      row.forEach((cell, idx) => {
+        const x = 28 + idx * colW;
+        const str = cell == null ? '' : String(cell);
+        doc.fillColor('#0F172A').font(regularFont).fontSize(7.5);
+        drawValue(doc, str, x + 4, y + 5, colW - 8, 2, 'center');
+      });
+      y += rowH;
+    });
+
+    doc.end();
+  });
+}
+
 module.exports = {
   buildGuestPassPdf,
   buildBookingSummaryPdf,
   buildOfferSummaryPdf,
   buildCrmTaskSummaryPdf,
+  buildTableReportPdf,
   formatBookingSummaryEnglishData,
   formatCrmTaskEnglishData,
   shapeArabicForPdf,

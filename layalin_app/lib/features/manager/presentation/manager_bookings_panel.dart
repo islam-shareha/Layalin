@@ -300,7 +300,11 @@ class _ManagerBookingsPanelState extends ConsumerState<ManagerBookingsPanel> {
                           return Padding(
                             padding: const EdgeInsetsDirectional.only(end: 8),
                             child: ChoiceChip(
-                              label: Text(s),
+                              label: Text(
+                                s == 'all'
+                                    ? strings.t('category_all')
+                                    : StatusBadge.resolveLabel(context, s),
+                              ),
                               selected: _statusFilter == s,
                               onSelected: (_) {
                                 setState(() => _statusFilter = s);

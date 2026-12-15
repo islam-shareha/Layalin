@@ -61,8 +61,60 @@ async function uploadImageToCloudinary(dataUri, folder = 'layali/venues') {
   return data.secure_url;
 }
 
+/**
+ * Extract the Cloudinary public_id from a secure_url like:
+ * https://res.cloudinary.com/<cloud>/image/upload/v1700000000/layali/venues/abc123.jpg
+ */
+function extractCloudinaryPublicId(imageUrl) {
+  const raw = String(imageUrl || '').trim();
+  if (!raw || !/^https?:\/\/res\.cloudinary\.com\//i.test(raw)) return null;
+  try {
+    const parsed = new URL(raw);
+    const match = parsed.pathname.match(/\/image\/upload\/(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?$/i);
+    if (!match || !match[1]) return null;
+    return decodeURIComponent(match[1]);
+  } catch (_err) {
+    return null;
+  }
+}
+
+async function deleteImageFromCloudinary(imageUrl) {
+  const cfg = getCloudinaryConfig();
+  const publicId = extractCloudinaryPublicId(imageUrl);
+  if (!cfg.enabled || !publicId) {
+    return { deleted: false, skipped: true };
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = signCloudinaryParams({ public_id: publicId, timestamp }, cfg.apiSecret);
+
+  const form = new URLSearchParams();
+  form.set('public_id', publicId);
+  form.set('api_key', cfg.apiKey);
+  form.set('timestamp', String(timestamp));
+  form.set('signature', signature);
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/image/destroy`;
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString()
+    });
+    const data = await res.json().catch(() => ({}));
+    return {
+      deleted: res.ok && (data.result === 'ok' || data.result === 'not found'),
+      result: data.result || null
+    };
+  } catch (err) {
+    return { deleted: false, error: err.message };
+  }
+}
+
 module.exports = {
   getCloudinaryConfig,
   signCloudinaryParams,
-  uploadImageToCloudinary
+  uploadImageToCloudinary,
+  extractCloudinaryPublicId,
+  deleteImageFromCloudinary
 };

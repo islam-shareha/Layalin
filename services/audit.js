@@ -1,6 +1,12 @@
 'use strict';
 
 const logger = require('./logger');
+const {
+  decodeCursor,
+  parseLimit,
+  sliceCursorPage,
+  parseCursorPositiveBigint
+} = require('./pagination');
 
 async function recordAudit(db, { actor = null, action, targetType = '', targetId = '', details = {}, ipAddress = '' }) {
   if (!db || !action) return null;
@@ -30,26 +36,33 @@ async function recordAudit(db, { actor = null, action, targetType = '', targetId
   }
 }
 
-async function listAuditLogs(db, { limit = 50, action = '' } = {}) {
-  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 50));
+async function listAuditLogs(db, { limit = 50, action = '', cursor = null } = {}) {
+  const safeLimit = parseLimit(limit, 50, 200);
+  const decoded = decodeCursor(cursor, ['id']);
+  const cursorId = decoded ? parseCursorPositiveBigint(decoded.id) : null;
   const cleanAction = String(action || '').trim();
   const params = [];
-  let where = '';
+  const clauses = [];
   if (cleanAction) {
     params.push(cleanAction);
-    where = `WHERE action = $${params.length}`;
+    clauses.push(`action = $${params.length}`);
   }
-  params.push(safeLimit);
+  if (cursorId) {
+    params.push(cursorId);
+    clauses.push(`id < $${params.length}`);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  params.push(safeLimit + 1);
   const rows = await db.query(
     `SELECT id, actor_id, actor_username, actor_role, action, target_type, target_id,
             details, ip_address, created_at
        FROM audit_logs
        ${where}
-      ORDER BY created_at DESC, id DESC
+      ORDER BY id DESC
       LIMIT $${params.length}`,
     params
   );
-  return rows.rows;
+  return sliceCursorPage(rows.rows, safeLimit, (row) => ({ id: Number(row.id) }));
 }
 
 module.exports = {

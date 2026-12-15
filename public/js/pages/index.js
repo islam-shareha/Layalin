@@ -63,6 +63,125 @@
   let notifPollTimer = null;
   let eventsPollTimer = null;
   let bookingGateOpen = false;
+  let customerTicketsCtrl = null;
+  let clientBooted = false;
+  let clientVisibility = {
+    gallery: true,
+    party_offers: true,
+    booking: true,
+    custom_booking: true,
+    promo_code: true,
+    my_bookings: true,
+    reviews: true
+  };
+  window.__layaliPortalVisibility = window.__layaliPortalVisibility || { client: Object.assign({}, clientVisibility) };
+
+  function applyClientVisibility(vis) {
+    const prev = Object.assign({}, clientVisibility);
+    if (vis && typeof vis === 'object') {
+      Object.keys(clientVisibility).forEach((k) => {
+        if (typeof vis[k] === 'boolean') clientVisibility[k] = vis[k];
+      });
+    }
+    window.__layaliPortalVisibility = Object.assign({}, window.__layaliPortalVisibility, {
+      client: Object.assign({}, clientVisibility)
+    });
+
+    const galleryCard = document.getElementById('photos-gallery-card');
+    if (galleryCard) galleryCard.classList.toggle('hidden', !clientVisibility.gallery);
+
+    const partyOffersSec = document.getElementById('party-offers-section');
+    if (partyOffersSec && !clientVisibility.party_offers) {
+      partyOffersSec.classList.add('hidden');
+      const track = document.getElementById('photos-gallery-grid');
+      if (track) {
+        const offerSlides = track.querySelectorAll('.gallery-item.is-offer');
+        if (offerSlides.length > 0) {
+          offerSlides.forEach((el) => el.remove());
+          if (galleryCard && typeof galleryCard.__refreshGallery === 'function') galleryCard.__refreshGallery();
+        }
+      }
+    }
+
+    const navEventsBtn = document.querySelector('[data-section="events-view"]');
+    if (navEventsBtn) navEventsBtn.classList.toggle('hidden', !clientVisibility.booking);
+    const cta = document.getElementById('booking-cta');
+    const eventsView = document.getElementById('events-view');
+    if (!clientVisibility.booking) {
+      if (cta) cta.classList.add('hidden');
+      if (eventsView) eventsView.classList.add('hidden');
+      bookingGateOpen = false;
+    } else if (cta && !bookingGateOpen) {
+      cta.classList.remove('hidden');
+    }
+
+    const customBtns = [
+      document.getElementById('open-custom-booking-btn'),
+      document.getElementById('sidebar-custom-booking-btn')
+    ];
+    customBtns.forEach((btn) => { if (btn) btn.classList.toggle('hidden', !clientVisibility.custom_booking); });
+    if (!clientVisibility.custom_booking && bookingMode === 'custom') {
+      bookingMode = 'package';
+      const modeInput = document.getElementById('booking-mode');
+      if (modeInput) modeInput.value = 'package';
+      document.getElementById('custom-booking-options')?.classList.add('hidden');
+      selectEvent(eventsList[0] ? eventsList[0].id : null, false);
+    }
+
+    const promoWrap = document.getElementById('booking-promo-wrap');
+    if (promoWrap) promoWrap.classList.toggle('hidden', !clientVisibility.promo_code);
+    if (!clientVisibility.promo_code) {
+      window.__layaliAppliedPromo = '';
+      const promoInput = document.getElementById('booking-promo-code');
+      if (promoInput) promoInput.value = '';
+      const promoMsg = document.getElementById('promo-code-msg');
+      if (promoMsg) promoMsg.classList.add('hidden');
+    }
+
+    const navBookingsBtn = document.getElementById('nav-bookings-btn');
+    const bookingsView = document.getElementById('bookings-view');
+    const isCustomer = currentUser && currentUser.role === 'customer';
+    if (navBookingsBtn) navBookingsBtn.classList.toggle('hidden', !isCustomer || !clientVisibility.my_bookings);
+    if (!clientVisibility.my_bookings && bookingsView && !bookingsView.classList.contains('hidden')) {
+      bookingsView.classList.add('hidden');
+      if (clientVisibility.booking && bookingGateOpen && eventsView) {
+        eventsView.classList.remove('hidden');
+      }
+    }
+
+    const reviewsSec = document.getElementById('customer-reviews-section');
+    if (reviewsSec) reviewsSec.classList.toggle('hidden', !clientVisibility.reviews);
+
+    if (clientBooted) {
+      if (!prev.party_offers && clientVisibility.party_offers) {
+        if (window.__layaliPublicOffersCtrl) window.__layaliPublicOffersCtrl.reload();
+        if (customerTicketsCtrl && customerTicketsCtrl.reload) customerTicketsCtrl.reload();
+      }
+      if (!prev.gallery && clientVisibility.gallery && customerTicketsCtrl && customerTicketsCtrl.reload) {
+        customerTicketsCtrl.reload();
+      }
+      if ((!prev.gallery && clientVisibility.gallery) || (!prev.party_offers && clientVisibility.party_offers && clientVisibility.gallery) || (!prev.booking && clientVisibility.booking && clientVisibility.gallery)) {
+        loadCarouselHighlights();
+      }
+      if (!prev.booking && clientVisibility.booking) {
+        loadEvents({ append: false });
+      }
+      if (!prev.reviews && clientVisibility.reviews && typeof window.__layaliReloadReviews === 'function') {
+        window.__layaliReloadReviews();
+      }
+    }
+  }
+
+  async function loadClientVisibility() {
+    try {
+      const res = await api('/api/portal-visibility');
+      const vis = res && res.visibility && res.visibility.client;
+      if (vis) applyClientVisibility(vis);
+    } catch (_err) {
+      applyClientVisibility();
+    }
+  }
+  window.__layaliVisibilityReady = loadClientVisibility();
 
   let myBookingsList = [];
   let myBookingsNextCursor = null;
@@ -75,13 +194,27 @@
   let notifsLoading = false;
 
   function showSection(sectionId) {
+    if (sectionId === 'bookings-view' && !clientVisibility.my_bookings) return;
+    if (sectionId === 'events-view' && !clientVisibility.booking) {
+      document.getElementById('events-view')?.classList.add('hidden');
+      document.getElementById('bookings-view')?.classList.add('hidden');
+      return;
+    }
     ['events-view', 'bookings-view'].forEach((id) => {
       document.getElementById(id).classList.toggle('hidden', id !== sectionId);
     });
+    if (sectionId === 'bookings-view') {
+      const bView = document.getElementById('bookings-view');
+      const galleryCard = document.getElementById('photos-gallery-card');
+      if (bView && galleryCard && galleryCard.parentNode) {
+        galleryCard.parentNode.insertBefore(bView, galleryCard);
+        bView.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
     document.querySelectorAll('[data-section]').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-section') === sectionId);
     });
-    if (sectionId === 'bookings-view' && currentUser) {
+    if (sectionId === 'bookings-view' && currentUser && clientVisibility.my_bookings) {
       loadMyBookings();
       loadNotifications();
     }
@@ -95,6 +228,7 @@
   }
 
   function showCustomerPackages() {
+    if (!clientVisibility.booking) return;
     const view = document.getElementById('events-view');
     const cta = document.getElementById('booking-cta');
     if (view) view.classList.remove('hidden');
@@ -116,18 +250,18 @@
       headerName.classList.toggle('hidden', !isCustomer);
     }
     document.getElementById('nav-user-chip').classList.toggle('hidden', !isCustomer);
-    document.getElementById('nav-bookings-btn').classList.toggle('hidden', !isCustomer);
+    document.getElementById('nav-bookings-btn').classList.toggle('hidden', !isCustomer || !clientVisibility.my_bookings);
 
     if (isCustomer) {
-      loadNotifications();
+      if (clientVisibility.my_bookings) loadNotifications();
       if (!notifPollTimer) {
         notifPollTimer = setInterval(() => {
-          if (currentUser) loadNotifications({ poll: true });
+          if (currentUser && clientVisibility.my_bookings) loadNotifications({ poll: true });
         }, 12000);
       }
       if (!eventsPollTimer) {
         eventsPollTimer = setInterval(() => {
-          if (currentUser && document.visibilityState === 'visible') loadEvents({ poll: true });
+          if (currentUser && clientVisibility.booking && document.visibilityState === 'visible') loadEvents({ poll: true });
         }, 15000);
       }
     } else {
@@ -139,7 +273,7 @@
         clearInterval(eventsPollTimer);
         eventsPollTimer = null;
       }
-      showSection('events-view');
+      if (clientVisibility.booking && bookingGateOpen) showSection('events-view');
     }
   }
 
@@ -281,6 +415,7 @@
   }
 
   function enableCustomBooking() {
+    if (!clientVisibility.custom_booking) return;
     bookingMode = 'custom';
     selectedEventId = null;
     document.getElementById('booking-mode').value = 'custom';
@@ -465,7 +600,7 @@
       }
       document.getElementById('booking-form').reset();
       if (eventsList[0]) selectEvent(selectedEventId || eventsList[0].id, false);
-      await loadMyBookings();
+      if (clientVisibility.my_bookings) await loadMyBookings();
       showSection('bookings-view');
     } catch (err) {
       msgEl.className = 'alert alert-error';
@@ -873,6 +1008,7 @@
   }
 
   async function loadCarouselHighlights() {
+    if (!clientVisibility.gallery) return;
     const track = document.getElementById('photos-gallery-grid');
     const card = document.getElementById('photos-gallery-card');
     if (!track) return;
@@ -890,47 +1026,51 @@
       galleryPhotos = (galleryRes && galleryRes.photos) || [];
     } catch (_err) { /* the page keeps the photos it shipped with */ }
 
-    try {
-      const offersRes = await api('/api/party-offers?limit=100');
-      // Party priority is chronological: latest event date first, then latest start
-      // time on that date, then newest record id as a stable tie-breaker.
-      newestOffers = [...(offersRes.offers || [])]
-        .sort((a, b) => comparePartyDateTimeThenId(a, b, 'eventDate', 'eventTime'));
-      for (const offer of newestOffers.slice(0, HERO_CAROUSEL_OFFERS_LIMIT)) {
-        const url = offer.imageUrl || '/photos/HappyDolphen1.jpg';
-        const identity = `${offer.id}:${offer.eventDate}:${offer.eventTime}`;
-        if (shown.has(identity)) continue;
-        shown.add(identity);
-        offerBookData.set(String(offer.id), offer);
-        slides.push(`<figure class="gallery-item is-offer is-bookable" role="button" tabindex="0"
-            data-offer-book="${esc(offer.id)}"
-            aria-label="احجز تذكرة ${esc(offer.venueName)}"
-            title="اضغط لحجز تذكرة">
-          <img src="${esc(url)}" alt="${esc(offer.venueName)}" loading="lazy">
-          <figcaption><span class="carousel-meta-line" dir="rtl"><bdi class="carousel-title" dir="rtl">${esc(offer.venueName)}</bdi><bdi class="carousel-date" dir="rtl">${esc(offerDateLabel(offer.eventDate))}</bdi><bdi class="carousel-price" dir="ltr">${esc(formatCurrency(offer.ticketPrice || 0))}</bdi></span><span class="gallery-badge">عرض حفلة</span>${offerAudienceLabel(offer.audienceAr, offer.venueName) ? `<span>${esc(offerAudienceLabel(offer.audienceAr, offer.venueName))}</span>` : ''}
-            <span class="offer-book-cta">احجز تذكرة</span>
-          </figcaption>
-        </figure>`);
-      }
-      window.__layaliOfferData = offerBookData;
-    } catch (_err) { /* the gallery keeps the venue photos */ }
+    if (clientVisibility.party_offers) {
+      try {
+        const offersRes = await api('/api/party-offers?limit=100');
+        // Party priority is chronological: latest event date first, then latest start
+        // time on that date, then newest record id as a stable tie-breaker.
+        newestOffers = [...(offersRes.offers || [])]
+          .sort((a, b) => comparePartyDateTimeThenId(a, b, 'eventDate', 'eventTime'));
+        for (const offer of newestOffers.slice(0, HERO_CAROUSEL_OFFERS_LIMIT)) {
+          const url = offer.imageUrl || '/photos/HappyDolphen1.jpg';
+          const identity = `${offer.id}:${offer.eventDate}:${offer.eventTime}`;
+          if (shown.has(identity)) continue;
+          shown.add(identity);
+          offerBookData.set(String(offer.id), offer);
+          slides.push(`<figure class="gallery-item is-offer is-bookable" role="button" tabindex="0"
+              data-offer-book="${esc(offer.id)}"
+              aria-label="احجز تذكرة ${esc(offer.venueName)}"
+              title="اضغط لحجز تذكرة">
+            <img src="${esc(url)}" alt="${esc(offer.venueName)}" loading="lazy">
+            <figcaption><span class="carousel-meta-line" dir="rtl"><bdi class="carousel-title" dir="rtl">${esc(offer.venueName)}</bdi><bdi class="carousel-date" dir="rtl">${esc(offerDateLabel(offer.eventDate))}</bdi><bdi class="carousel-price" dir="ltr">${esc(formatCurrency(offer.ticketPrice || 0))}</bdi></span><span class="gallery-badge">عرض حفلة</span>${offerAudienceLabel(offer.audienceAr, offer.venueName) ? `<span>${esc(offerAudienceLabel(offer.audienceAr, offer.venueName))}</span>` : ''}
+              <span class="offer-book-cta">احجز تذكرة</span>
+            </figcaption>
+          </figure>`);
+        }
+        window.__layaliOfferData = offerBookData;
+      } catch (_err) { /* the gallery keeps the venue photos */ }
+    }
 
-    try {
-      // The home carousel uses ticketed party offers above; legacy events remain available in the booking form, not this carousel.
-      const eventsRes = await api('/api/events?limit=50');
-      const today = new Date().toISOString().slice(0, 10);
-      const upcoming = (eventsRes.events || [])
-        .filter((ev) => String(ev.event_date || '') >= today)
-        .sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)) || Number(b.id) - Number(a.id))
-        .slice(0, 4);
-      // Only add legacy event cards when no dated ticket offers were returned. This keeps a newest dated party at the first visual card.
-      for (const ev of (newestOffers.length ? [] : upcoming)) {
-        slides.push(`<figure class="gallery-item is-upcoming">
-          <img src="${esc(ev.image_url || '/photos/Screenshot 2026-12-03 182709.png')}" alt="${esc(ev.title)}" loading="lazy">
-          <figcaption><span class="carousel-meta-line" dir="rtl"><bdi class="carousel-title" dir="rtl">${esc(ev.title)}</bdi><bdi class="carousel-date" dir="rtl">${esc(offerDateLabel(ev.event_date))}</bdi><bdi class="carousel-price" dir="ltr">${esc(formatCurrency(ev.price))}</bdi></span><span class="gallery-badge">حفلة جاية</span></figcaption>
-        </figure>`);
-      }
-    } catch (_err) { /* same */ }
+    if (clientVisibility.booking) {
+      try {
+        // The home carousel uses ticketed party offers above; legacy events remain available in the booking form, not this carousel.
+        const eventsRes = await api('/api/events?limit=50');
+        const today = new Date().toISOString().slice(0, 10);
+        const upcoming = (eventsRes.events || [])
+          .filter((ev) => String(ev.event_date || '') >= today)
+          .sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)) || Number(b.id) - Number(a.id))
+          .slice(0, 4);
+        // Only add legacy event cards when no dated ticket offers were returned. This keeps a newest dated party at the first visual card.
+        for (const ev of (newestOffers.length ? [] : upcoming)) {
+          slides.push(`<figure class="gallery-item is-upcoming">
+            <img src="${esc(ev.image_url || '/photos/Screenshot 2026-12-03 182709.png')}" alt="${esc(ev.title)}" loading="lazy">
+            <figcaption><span class="carousel-meta-line" dir="rtl"><bdi class="carousel-title" dir="rtl">${esc(ev.title)}</bdi><bdi class="carousel-date" dir="rtl">${esc(offerDateLabel(ev.event_date))}</bdi><bdi class="carousel-price" dir="ltr">${esc(formatCurrency(ev.price))}</bdi></span><span class="gallery-badge">حفلة جاية</span></figcaption>
+          </figure>`);
+        }
+      } catch (_err) { /* same */ }
+    }
 
     if (galleryPhotos.length) {
       track.querySelectorAll('.gallery-item').forEach((el) => el.remove());
@@ -945,11 +1085,21 @@
     }
 
     if (!slides.length) return;
+    track.querySelectorAll('.gallery-item.is-offer, .gallery-item.is-upcoming').forEach((el) => el.remove());
     track.insertAdjacentHTML('afterbegin', slides.join(''));
     if (card && typeof card.__refreshGallery === 'function') card.__refreshGallery();
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
+    await window.__layaliVisibilityReady;
+    clientBooted = true;
+    window.addEventListener('focus', loadClientVisibility);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') loadClientVisibility();
+    });
+    if (window.LayaliTickets) {
+      customerTicketsCtrl = window.LayaliTickets.mountCustomer('upcoming-parties-list');
+    }
     initPhotosGallerySlider();
     initBookingGate();
     loadCarouselHighlights();
@@ -1231,7 +1381,10 @@
     }
 
     try {
-      const [meRes] = await Promise.all([api('/api/auth/me'), loadEvents({ append: false })]);
+      const [meRes] = await Promise.all([
+        api('/api/auth/me'),
+        clientVisibility.booking ? loadEvents({ append: false }) : Promise.resolve()
+      ]);
       currentUser = meRes.user && meRes.user.role === 'customer' ? meRes.user : null;
       updateAuthUI();
       // The site asks a visitor for an account as soon as it opens, so the
@@ -1252,10 +1405,6 @@
     }
   });
 
-  if (window.LayaliTickets) {
-    window.LayaliTickets.mountCustomer('upcoming-parties-list');
-  }
-
   // A party-offer card on the home page opens the same ticket dialog, priced from
   // that offer, so the price on the card is the price the customer pays.
   function offerDataFromCard(card) {
@@ -1268,7 +1417,7 @@
 
   document.addEventListener('click', (event) => {
     const card = event.target.closest('[data-offer-book]');
-    if (!card || !window.LayaliTickets) return;
+    if (!card || !window.LayaliTickets || !clientVisibility.party_offers) return;
     event.preventDefault();
     window.LayaliTickets.openOfferBooking(offerDataFromCard(card));
   });
@@ -1276,7 +1425,7 @@
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const card = event.target.closest && event.target.closest('[data-offer-book]');
-    if (!card || !window.LayaliTickets) return;
+    if (!card || !window.LayaliTickets || !clientVisibility.party_offers) return;
     event.preventDefault();
     window.LayaliTickets.openOfferBooking(offerDataFromCard(card));
   });

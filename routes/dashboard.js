@@ -24,6 +24,10 @@
 const express = require('express');
 const { getPool } = require('../db/pool');
 const { requireRole } = require('../middleware/auth');
+const { requireVisibility } = require('../middleware/visibility');
+const { toCsv } = require('../services/csv');
+const { buildXlsxReport } = require('../services/xlsx');
+const { buildTableReportPdf } = require('../services/pdf');
 
 const router = express.Router();
 
@@ -310,7 +314,7 @@ router.get('/dashboard/sales', requireRole('manager'), async (req, res, next) =>
   }
 });
 
-router.get('/dashboard/me', requireRole('staff', 'manager'), async (req, res, next) => {
+router.get('/dashboard/me', requireRole('staff', 'manager'), requireVisibility('staff', 'reports'), async (req, res, next) => {
   const { month, start, next: nextMonth } = monthRange(req.query.month);
   const prev = monthRange(addMonths(month, -1));
   const userId = req.user.id;
@@ -419,6 +423,166 @@ router.put('/staff-targets/:userId', requireRole('manager'), async (req, res, ne
     next(err);
   } finally {
     client.release();
+  }
+});
+
+// Export attendance sheet (guest passes) as Excel-compatible UTF-8 CSV
+router.get('/dashboard/export/attendance', requireRole('manager', 'staff'), requireVisibility('staff', 'reports'), async (req, res, next) => {
+  try {
+    const eventId = Number(req.query.eventId);
+    const offerId = Number(req.query.offerId);
+    const params = [];
+    const filters = [];
+    if (Number.isInteger(eventId) && eventId > 0) {
+      params.push(eventId);
+      filters.push(`b.event_id = $${params.length}`);
+    }
+    if (Number.isInteger(offerId) && offerId > 0) {
+      params.push(offerId);
+      filters.push(`b.offer_id = $${params.length}`);
+    }
+    const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+    const result = await getPool().query(
+      `SELECT gp.id, gp.guest_name, gp.qr_token, gp.is_active, gp.scan_count,
+              to_char(gp.first_scanned_at, 'YYYY-MM-DD HH24:MI') AS first_scanned_at,
+              b.booking_code, b.client_name, b.client_phone, b.party_title, b.status AS booking_status
+         FROM guest_passes gp
+         JOIN bookings b ON b.id = gp.booking_id
+         ${whereClause}
+        ORDER BY gp.id DESC
+        LIMIT 5000`,
+      params
+    );
+
+    const headers = [
+      'Ticket ID', 'Booking Code', 'Customer', 'Phone', 'Guest Name',
+      'Party / Offer', 'Ticket Status', 'Scan Count', 'First Scan', 'QR Token'
+    ];
+    const rows = result.rows.map((r) => [
+      r.id,
+      r.booking_code || '',
+      r.client_name || '',
+      r.client_phone || '',
+      r.guest_name || '',
+      r.party_title || '',
+      r.is_active ? (r.scan_count > 0 ? 'Checked In' : 'Active') : 'Cancelled',
+      Number(r.scan_count || 0),
+      r.first_scanned_at || '',
+      r.qr_token || ''
+    ]);
+
+    const format = String(req.query.format || 'excel').trim().toLowerCase();
+    if (format === 'pdf') {
+      const pdfBuf = await buildTableReportPdf({
+        title: 'Party & Ticket Attendance Report',
+        subtitle: `Total Records: ${rows.length}`,
+        headers,
+        rows
+      });
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', 'attachment; filename="attendance-report.pdf"');
+      return res.send(pdfBuf);
+    }
+    if (format === 'csv') {
+      const csv = toCsv(headers, rows);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="attendance-report.csv"');
+      return res.send(csv);
+    }
+    const xlsxBuf = buildXlsxReport({
+      title: 'Party & Ticket Attendance Report',
+      headers,
+      rows
+    });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="attendance-report.xlsx"');
+    return res.send(xlsxBuf);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Export monthly sales & payments report as Excel-compatible UTF-8 CSV
+router.get('/dashboard/export/sales', requireRole('manager'), async (req, res, next) => {
+  try {
+    const { month, start, next: nextMonth } = monthRange(req.query.month);
+    const result = await getPool().query(
+      `SELECT b.booking_code, b.booking_type, b.client_name, b.client_phone,
+              COALESCE(NULLIF(b.custom_venue, ''), b.party_title, '') AS venue_or_party,
+              to_char(b.requested_date, 'YYYY-MM-DD') AS requested_date,
+              b.status, b.payment_status, b.payment_method,
+              b.total_price::float8 AS total_price,
+              (COALESCE(b.discount_amount, 0) + COALESCE(b.loyalty_discount_amount, 0))::float8 AS discount_total,
+              COALESCE((
+                SELECT SUM(CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END)
+                  FROM payments p
+                 WHERE p.booking_id = b.id
+              ), 0)::float8 AS paid_amount,
+              to_char(b.created_at, 'YYYY-MM-DD HH24:MI') AS created_at
+         FROM bookings b
+        WHERE b.created_at >= $1::date AND b.created_at < $2::date
+        ORDER BY b.created_at DESC
+        LIMIT 5000`,
+      [start, nextMonth]
+    );
+
+    const headers = [
+      'Booking Code', 'Type', 'Customer', 'Phone', 'Party / Venue',
+      'Event Date', 'Status', 'Payment Status', 'Method',
+      'Total (EGP)', 'Discount (EGP)', 'Paid (EGP)', 'Remaining (EGP)', 'Created At'
+    ];
+    const rows = result.rows.map((r) => {
+      const total = Number(r.total_price || 0);
+      const paid = r.payment_status === 'paid'
+        ? Math.max(total, Number(r.paid_amount || 0))
+        : Number(r.paid_amount || 0);
+      const remaining = Math.max(0, total - paid);
+      return [
+        r.booking_code || '',
+        r.booking_type || '',
+        r.client_name || '',
+        r.client_phone || '',
+        r.venue_or_party || '',
+        r.requested_date || '',
+        r.status || '',
+        r.payment_status || '',
+        r.payment_method || '',
+        total,
+        Number(r.discount_total || 0),
+        paid,
+        remaining,
+        r.created_at || ''
+      ];
+    });
+
+    const format = String(req.query.format || 'excel').trim().toLowerCase();
+    if (format === 'pdf') {
+      const pdfBuf = await buildTableReportPdf({
+        title: `Sales & Payments Report (${month})`,
+        subtitle: `Total Bookings: ${rows.length}`,
+        headers,
+        rows
+      });
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="sales-report-${month}.pdf"`);
+      return res.send(pdfBuf);
+    }
+    if (format === 'csv') {
+      const csv = toCsv(headers, rows);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="sales-report-${month}.csv"`);
+      return res.send(csv);
+    }
+    const xlsxBuf = buildXlsxReport({
+      title: `Sales & Payments Report (${month})`,
+      headers,
+      rows
+    });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="sales-report-${month}.xlsx"`);
+    return res.send(xlsxBuf);
+  } catch (err) {
+    return next(err);
   }
 });
 

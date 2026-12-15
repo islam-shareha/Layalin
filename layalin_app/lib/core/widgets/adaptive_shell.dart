@@ -160,7 +160,8 @@ class AdaptiveShell extends ConsumerWidget {
 
         return Scaffold(
           appBar: AppBar(
-            titleSpacing: isDesktop ? 16 : 4,
+            titleSpacing: isDesktop ? 16 : 0,
+            actionsPadding: isDesktop ? null : EdgeInsets.zero,
             title: Row(
               children: [
                 if (isDesktop) ...[
@@ -184,6 +185,11 @@ class AdaptiveShell extends ConsumerWidget {
                     title ?? strings.t('app_name'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: isDesktop
+                        ? null
+                        : Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                   ),
                 ),
               ],
@@ -192,6 +198,7 @@ class AdaptiveShell extends ConsumerWidget {
               ...?actions,
               _ShellIconButton(
                 key: const ValueKey('shell_lang_toggle'),
+                compact: !isDesktop,
                 tooltip: strings.isArabic
                     ? strings.t('switch_to_en')
                     : strings.t('switch_to_ar'),
@@ -207,6 +214,7 @@ class AdaptiveShell extends ConsumerWidget {
               ),
               _ShellIconButton(
                 key: const ValueKey('shell_theme_toggle'),
+                compact: !isDesktop,
                 tooltip: strings.t('theme_toggle'),
                 onPressed: () =>
                     ref.read(themeModeProvider.notifier).toggleTheme(),
@@ -216,8 +224,10 @@ class AdaptiveShell extends ConsumerWidget {
                       : Icons.dark_mode_outlined,
                 ),
               ),
+              if (isDesktop)
               _ShellIconButton(
                 key: const ValueKey('shell_server_settings'),
+                compact: !isDesktop,
                 tooltip: strings.t('server_settings'),
                 onPressed: () => _openServerSettings(context, ref),
                 child: const Icon(Icons.dns_outlined),
@@ -258,27 +268,10 @@ class AdaptiveShell extends ConsumerWidget {
                 )
               : null,
           bottomNavigationBar: showBottomNav
-              ? NavigationBar(
+              ? _CompactBottomNav(
+                  items: primaryDestinations,
                   selectedIndex: primarySelectedIndex,
-                  backgroundColor: colors.surfaceSolid,
-                  indicatorColor: colors.accentSoft,
-                  onDestinationSelected: (idx) =>
-                      onSelect(primaryDestinations[idx].id),
-                  destinations: [
-                    for (final item in primaryDestinations)
-                      NavigationDestination(
-                        icon: _BadgedNavIcon(
-                          icon: item.icon,
-                          badgeCount: item.badgeCount,
-                        ),
-                        selectedIcon: _BadgedNavIcon(
-                          icon: item.icon,
-                          badgeCount: item.badgeCount,
-                          color: colors.accentBright,
-                        ),
-                        label: item.label,
-                      ),
-                  ],
+                  onSelect: (idx) => onSelect(primaryDestinations[idx].id),
                 )
               : null,
           floatingActionButton: floatingActionButton,
@@ -422,12 +415,14 @@ class _ShellIconButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
   final Widget child;
+  final bool compact;
 
   const _ShellIconButton({
     super.key,
     required this.tooltip,
     required this.onPressed,
     required this.child,
+    this.compact = false,
   });
 
   @override
@@ -435,7 +430,12 @@ class _ShellIconButton extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      padding: compact ? const EdgeInsets.all(6) : null,
+      visualDensity: compact ? VisualDensity.compact : null,
+      constraints: BoxConstraints(
+        minWidth: compact ? 36 : 44,
+        minHeight: compact ? 36 : 44,
+      ),
       icon: child,
     );
   }
@@ -783,4 +783,88 @@ String _userInitials(AppUser? user) {
       : user.username.trim();
   if (name.isEmpty) return 'L';
   return name.substring(0, 1).toUpperCase();
+}
+
+
+/// Bottom navigation whose labels always stay on one line (scaled down if
+/// needed) so long Arabic labels never wrap or get clipped.
+class _CompactBottomNav extends StatelessWidget {
+  final List<NavDestinationItem> items;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  const _CompactBottomNav({
+    required this.items,
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LayalinColors>()!;
+    return Material(
+      color: colors.surfaceSolid,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: InkWell(
+                    onTap: () => onSelect(i),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: i == selectedIndex
+                                ? colors.accentSoft
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: _BadgedNavIcon(
+                            icon: items[i].icon,
+                            badgeCount: items[i].badgeCount,
+                            color: i == selectedIndex
+                                ? colors.accentBright
+                                : colors.inkMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              items[i].label,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: i == selectedIndex
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: i == selectedIndex
+                                    ? colors.accentBright
+                                    : colors.inkMuted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -1396,6 +1396,64 @@
     }
   }
 
+  const VISIBILITY_LABELS = {
+    staff: [
+      ['bookings', '1. الحجوزات (والباقات)'],
+      ['qr', '2. فحص وإصدار QR'],
+      ['offers', '3. الحفلات (عروض الحفلات)'],
+      ['crm', '4. الـ CRM وتقويم العمليات القادمة'],
+      ['quotes', '5. طلب مخصص وباقات رويال جيت'],
+      ['quote_orders', '6. سجل الحجوزات'],
+      ['reports', '7. لوحة أدائي ومبيعاتي'],
+      ['notifications', '8. إشعارات الموظف من المدير'],
+      ['email', '9. إرسال بريد إلكتروني'],
+      ['tickets', '10. حجز التذاكر']
+    ],
+    client: [
+      ['gallery', 'معرض الصور والحفلات الجاية'],
+      ['party_offers', 'عروض الحفلات (وتذاكرها)'],
+      ['booking', 'قسم وزرار «احجز مناسبتك معانا» والباقات'],
+      ['custom_booking', 'زر وخيارات «حجز خاص»'],
+      ['promo_code', 'كود الخصم في الحجز والتذاكر'],
+      ['my_bookings', 'تبويب «حجوزاتي والإشعارات»'],
+      ['reviews', 'قسم «تقييمات وآراء العملاء»']
+    ]
+  };
+
+  function renderVisibilityGroup(containerId, group, state) {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    const items = VISIBILITY_LABELS[group] || [];
+    box.innerHTML = items.map(([key, label]) => {
+      const checked = !state || state[key] !== false;
+      const inputId = `mgr-vis-${group}-${key}`;
+      return `
+        <label class="visibility-toggle-row" for="${inputId}">
+          <span class="visibility-toggle-label">${escapeHtml(label)}</span>
+          <span class="visibility-switch">
+            <input type="checkbox" id="${inputId}" data-vis-group="${group}" data-vis-key="${key}" ${checked ? 'checked' : ''}>
+            <span class="visibility-slider" aria-hidden="true"></span>
+          </span>
+        </label>`;
+    }).join('');
+  }
+
+  async function loadPortalVisibilityPanel() {
+    const msgEl = document.getElementById('mgr-visibility-msg');
+    if (msgEl) msgEl.classList.add('hidden');
+    try {
+      const res = await api('/api/manager/portal-visibility');
+      const vis = (res && res.visibility) || {};
+      renderVisibilityGroup('mgr-visibility-staff-list', 'staff', vis.staff || {});
+      renderVisibilityGroup('mgr-visibility-client-list', 'client', vis.client || {});
+    } catch (err) {
+      if (msgEl) {
+        msgEl.className = 'alert alert-error';
+        msgEl.textContent = err.message || 'تعذر تحميل إعدادات الظهور.';
+      }
+    }
+  }
+
   function showWorkspace(user) {
     document.getElementById('mgr-login-gate').classList.add('hidden');
     document.getElementById('mgr-workspace').classList.remove('hidden');
@@ -1412,6 +1470,7 @@
     loadCrmTasks();
     loadPriceSettingsPanel();
     if (mgrEmailCtrl) mgrEmailCtrl.loadEmailData();
+    loadPortalVisibilityPanel();
   }
 
   function showLoginGate() {
@@ -1480,7 +1539,8 @@
       venues: 'الأماكن والقاعات',
       reports: 'تقارير الموظفين والأرباح',
       tickets: 'حجز التذاكر',
-      register: 'سجل التذاكر'
+      register: 'سجل التذاكر',
+      visibility: 'التحكم في الظهور (Staff & Client)'
     };
 
     const panelEls = () => Array.from(document.querySelectorAll('#mgr-workspace [data-panel]'));
@@ -1513,6 +1573,9 @@
         } else {
           mgrRegisterCtrl.reload();
         }
+      }
+      if (active === 'visibility') {
+        loadPortalVisibilityPanel();
       }
       if (!opts.fromHash) {
         const nextHash = active ? `#/${active}` : '';
@@ -2369,5 +2432,53 @@
       });
     }
     if (window.LayaliPasswordReset) window.LayaliPasswordReset.mount('mgr');
+
+    function collectVisibilityFormState() {
+      const payload = { staff: {}, client: {} };
+      document.querySelectorAll('[data-vis-group][data-vis-key]').forEach((input) => {
+        const g = input.getAttribute('data-vis-group');
+        const k = input.getAttribute('data-vis-key');
+        if (payload[g]) payload[g][k] = Boolean(input.checked);
+      });
+      return payload;
+    }
+
+    async function savePortalVisibilityPanel(payload) {
+      const msgEl = document.getElementById('mgr-visibility-msg');
+      const saveBtn = document.getElementById('mgr-visibility-save-btn');
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        const res = await api('/api/manager/portal-visibility', {
+          method: 'PUT',
+          body: payload
+        });
+        const vis = (res && res.visibility) || payload;
+        renderVisibilityGroup('mgr-visibility-staff-list', 'staff', vis.staff || {});
+        renderVisibilityGroup('mgr-visibility-client-list', 'client', vis.client || {});
+        if (msgEl) {
+          msgEl.className = 'alert alert-success';
+          msgEl.textContent = 'تم حفظ إعدادات الظهور وتطبيقها على الموظفين والعملاء.';
+        }
+        showToast('تم حفظ إعدادات الظهور بنجاح.', 'success');
+      } catch (err) {
+        if (msgEl) {
+          msgEl.className = 'alert alert-error';
+          msgEl.textContent = err.message || 'تعذر حفظ إعدادات الظهور.';
+        }
+        showToast(err.message || 'تعذر حفظ إعدادات الظهور.', 'error');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    }
+
+    document.getElementById('mgr-visibility-save-btn')?.addEventListener('click', () => {
+      savePortalVisibilityPanel(collectVisibilityFormState());
+    });
+    document.getElementById('mgr-visibility-reset-btn')?.addEventListener('click', () => {
+      document.querySelectorAll('[data-vis-group][data-vis-key]').forEach((input) => {
+        input.checked = true;
+      });
+      savePortalVisibilityPanel(collectVisibilityFormState());
+    });
   });
 })();

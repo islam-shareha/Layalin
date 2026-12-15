@@ -22,8 +22,8 @@ class LayalinApp extends ConsumerWidget {
     return MaterialApp.router(
       title: AppStrings(locale).t('app_name'),
       debugShowCheckedModeBanner: false,
-      theme: buildLayalinTheme(Brightness.light, fontFamily: 'Cairo'),
-      darkTheme: buildLayalinTheme(Brightness.dark, fontFamily: 'Cairo'),
+      theme: buildLayalinTheme(Brightness.light),
+      darkTheme: buildLayalinTheme(Brightness.dark),
       themeMode: themeMode,
       locale: locale,
       supportedLocales: AppStrings.supportedLocales,

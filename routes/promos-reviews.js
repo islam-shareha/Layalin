@@ -3,6 +3,14 @@
 const express = require('express');
 const { getPool } = require('../db/pool');
 const { requireRole } = require('../middleware/auth');
+const { requireVisibility, isClientViewer } = require('../middleware/visibility');
+const { getPortalVisibility } = require('../services/portal-visibility');
+const {
+  decodeCursor,
+  parseLimit,
+  sliceCursorPage,
+  parseCursorPositiveBigint
+} = require('../services/pagination');
 
 const router = express.Router();
 
@@ -69,7 +77,7 @@ async function evaluatePromoCode(db, { code, orderAmount }) {
 }
 
 // Validate a promo code before submitting a booking
-router.get('/promos/validate', requireRole('customer', 'staff', 'manager'), async (req, res, next) => {
+router.get('/promos/validate', requireRole('customer', 'staff', 'manager'), requireVisibility('client', 'promo_code'), async (req, res, next) => {
   try {
     const check = await evaluatePromoCode(getPool(), {
       code: req.query.code,
@@ -90,16 +98,26 @@ router.get('/promos/validate', requireRole('customer', 'staff', 'manager'), asyn
 });
 
 // Manager promo management
-router.get('/manager/promos', requireRole('manager'), async (_req, res, next) => {
+router.get('/manager/promos', requireRole('manager'), async (req, res, next) => {
   try {
+    const limit = parseLimit(req.query.limit, 20, 50);
+    const cursor = decodeCursor(req.query.cursor, ['id']);
+    const cursorId = cursor ? parseCursorPositiveBigint(cursor.id) : null;
+    const params = [];
+    const where = cursorId ? (params.push(cursorId), `WHERE id < $${params.length}`) : '';
+    params.push(limit + 1);
     const rows = await getPool().query(
       `SELECT id, code, discount_type, discount_value::float8 AS discount_value,
               max_uses, used_count, min_order_amount::float8 AS min_order_amount,
               expires_at, is_active, created_at
          FROM promo_codes
-        ORDER BY created_at DESC, id DESC`
+         ${where}
+        ORDER BY id DESC
+        LIMIT $${params.length}`,
+      params
     );
-    return res.json({ promos: rows.rows });
+    const page = sliceCursorPage(rows.rows, limit, (row) => ({ id: Number(row.id) }));
+    return res.json({ promos: page.items, pagination: page.pagination });
   } catch (err) {
     return next(err);
   }
@@ -180,26 +198,57 @@ router.delete('/manager/promos/:id', requireRole('manager'), async (req, res, ne
 });
 
 // Public approved customer reviews
-router.get('/reviews', async (_req, res, next) => {
+router.get('/reviews', async (req, res, next) => {
   try {
-    const rows = await getPool().query(
-      `SELECT id, customer_name, rating, comment, party_type, created_at
-         FROM customer_reviews
-        WHERE is_approved = true
-        ORDER BY created_at DESC, id DESC
-        LIMIT 30`
-    );
-    const avg = rows.rows.length
-      ? Math.round((rows.rows.reduce((sum, r) => sum + Number(r.rating), 0) / rows.rows.length) * 10) / 10
-      : 0;
-    return res.json({ reviews: rows.rows, averageRating: avg, count: rows.rows.length });
+    const pool = getPool();
+    if (isClientViewer(req)) {
+      const vis = await getPortalVisibility(pool);
+      if (!vis.client.reviews) {
+        return res.json({
+          reviews: [],
+          averageRating: 0,
+          count: 0,
+          pagination: { nextCursor: null, hasMore: false }
+        });
+      }
+    }
+    const limit = parseLimit(req.query.limit, 20, 50);
+    const cursor = decodeCursor(req.query.cursor, ['id']);
+    const cursorId = cursor ? parseCursorPositiveBigint(cursor.id) : null;
+    const params = [];
+    const cursorWhere = cursorId ? (params.push(cursorId), `AND id < $${params.length}`) : '';
+    params.push(limit + 1);
+
+    const [rows, stats] = await Promise.all([
+      getPool().query(
+        `SELECT id, customer_name, rating, comment, party_type, created_at
+           FROM customer_reviews
+          WHERE is_approved = true ${cursorWhere}
+          ORDER BY id DESC
+          LIMIT $${params.length}`,
+        params
+      ),
+      getPool().query(
+        `SELECT COUNT(*)::int AS count,
+                COALESCE(ROUND(AVG(rating)::numeric, 1), 0)::float8 AS avg_rating
+           FROM customer_reviews
+          WHERE is_approved = true`
+      )
+    ]);
+    const page = sliceCursorPage(rows.rows, limit, (row) => ({ id: Number(row.id) }));
+    return res.json({
+      reviews: page.items,
+      averageRating: Number((stats.rows[0] && stats.rows[0].avg_rating) || 0),
+      count: Number((stats.rows[0] && stats.rows[0].count) || 0),
+      pagination: page.pagination
+    });
   } catch (err) {
     return next(err);
   }
 });
 
 // Customer submits a review (pending manager approval)
-router.post('/reviews', requireRole('customer'), async (req, res, next) => {
+router.post('/reviews', requireRole('customer'), requireVisibility('client', 'reviews'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const rating = Number(body.rating);
@@ -230,15 +279,24 @@ router.post('/reviews', requireRole('customer'), async (req, res, next) => {
 });
 
 // Manager review moderation
-router.get('/manager/reviews', requireRole('manager'), async (_req, res, next) => {
+router.get('/manager/reviews', requireRole('manager'), async (req, res, next) => {
   try {
+    const limit = parseLimit(req.query.limit, 20, 50);
+    const cursor = decodeCursor(req.query.cursor, ['id']);
+    const cursorId = cursor ? parseCursorPositiveBigint(cursor.id) : null;
+    const params = [];
+    const where = cursorId ? (params.push(cursorId), `WHERE id < $${params.length}`) : '';
+    params.push(limit + 1);
     const rows = await getPool().query(
       `SELECT id, user_id, customer_name, rating, comment, party_type, is_approved, created_at
          FROM customer_reviews
-        ORDER BY is_approved ASC, created_at DESC, id DESC
-        LIMIT 100`
+         ${where}
+        ORDER BY id DESC
+        LIMIT $${params.length}`,
+      params
     );
-    return res.json({ reviews: rows.rows });
+    const page = sliceCursorPage(rows.rows, limit, (row) => ({ id: Number(row.id) }));
+    return res.json({ reviews: page.items, pagination: page.pagination });
   } catch (err) {
     return next(err);
   }

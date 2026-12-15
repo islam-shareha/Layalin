@@ -595,8 +595,8 @@ class AppStrings {
       en: 'Staff & Customers',
     ),
     'manager_content': (
-      ar: 'المعرض والخصومات والتقييمات',
-      en: 'Gallery, Promos & Reviews',
+      ar: 'المحتوى والتقييمات',
+      en: 'Content & Reviews',
     ),
     'manager_reports': (
       ar: 'تقارير المبيعات والتذاكر',

@@ -172,4 +172,30 @@ test('business features: availability conflicts, promo codes, 30% deposit mode, 
 
   const publicAfter = await (await fetch(`${base}/api/reviews`)).json();
   assert.equal(publicAfter.reviews.some((r) => r.id === createdRev.id), true);
+
+  // 3. Ticket booking with promo code discount
+  const eventsRes = await fetch(`${base}/api/tickets/upcoming`);
+  assert.equal(eventsRes.status, 200);
+  const eventsData = await eventsRes.json();
+  const ticketEvent = (eventsData.events || []).find(
+    (e) => Number(e.ticketPrice) > 0 && (e.remaining === null || e.remaining === undefined || Number(e.remaining) >= 2)
+  );
+  if (ticketEvent) {
+    const tktRes = await fetch(`${base}/api/tickets`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: custCookie },
+      body: JSON.stringify({
+        eventId: ticketEvent.id || undefined,
+        offerId: ticketEvent.offerId || undefined,
+        tickets: 2,
+        method: 'instapay',
+        transferImage: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        promoCode
+      })
+    });
+    assert.equal(tktRes.status, 201);
+    const tktBooking = (await tktRes.json()).booking;
+    assert.equal(tktBooking.promo_code, promoCode);
+    assert.equal(tktBooking.total_price, Math.round(Number(ticketEvent.ticketPrice) * 2 * 0.8 * 100) / 100);
+  }
 });

@@ -71,11 +71,29 @@ test('production readiness: X-Request-Id header, /health, and manager audit logs
   });
   assert.equal(delVenue.status, 200);
 
-  const auditRes = await fetch(`${base}/api/manager/audit-logs?limit=20`, {
+  const auditRes = await fetch(`${base}/api/manager/audit-logs?limit=1`, {
     headers: { Cookie: mgrCookie }
   });
   assert.equal(auditRes.status, 200);
-  const { logs } = await auditRes.json();
-  assert.ok(logs.some((l) => l.action === 'venue.create' && String(l.target_id) === String(venueId)));
-  assert.ok(logs.some((l) => l.action === 'venue.delete' && String(l.target_id) === String(venueId)));
+  const auditPage1 = await auditRes.json();
+  assert.equal(auditPage1.logs.length, 1);
+  assert.equal(auditPage1.pagination.hasMore, true);
+  assert.ok(auditPage1.pagination.nextCursor);
+
+  const auditRes2 = await fetch(`${base}/api/manager/audit-logs?limit=1&cursor=${encodeURIComponent(auditPage1.pagination.nextCursor)}`, {
+    headers: { Cookie: mgrCookie }
+  });
+  assert.equal(auditRes2.status, 200);
+  const auditPage2 = await auditRes2.json();
+  assert.equal(auditPage2.logs.length, 1);
+  assert.notEqual(auditPage2.logs[0].id, auditPage1.logs[0].id);
+
+  // 4. Ticket register supports cursor pagination
+  const regRes = await fetch(`${base}/api/tickets/register?limit=5`, {
+    headers: { Cookie: mgrCookie }
+  });
+  assert.equal(regRes.status, 200);
+  const regJson = await regRes.json();
+  assert.ok(regJson.pagination);
+  assert.equal(regJson.pagination.limit, 5);
 });

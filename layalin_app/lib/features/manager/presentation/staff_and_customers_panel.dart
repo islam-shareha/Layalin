@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/widgets/section_tabs.dart';
 import '../../../core/widgets/async_state_view.dart';
 import '../data/manager_repository.dart';
 import '../models/manager_models.dart';
@@ -278,37 +279,27 @@ class _StaffAndCustomersPanelState
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Expanded(
-                child: SegmentedButton<int>(
-                  segments: [
-                    ButtonSegment(
-                      value: 0,
-                      label: Text(strings.t('role_staff')),
-                    ),
-                    ButtonSegment(
-                      value: 1,
-                      label: Text(strings.t('crm_customers')),
-                    ),
-                    ButtonSegment(
-                      value: 2,
-                      label: Text(strings.t('cancellation_policy')),
-                    ),
-                  ],
-                  selected: {_tabIndex},
-                  onSelectionChanged: (s) =>
-                      setState(() => _tabIndex = s.first),
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (_tabIndex == 0)
-                ElevatedButton.icon(
-                  onPressed: _addStaffDialog,
-                  icon: const Icon(Icons.person_add_outlined),
-                  label: Text(strings.t('add_staff')),
-                ),
-            ],
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SectionTabs(
+ labels: [strings.t('role_staff'), strings.t('crm_customers'), strings.t('cancellation_policy')],
+ selectedIndex: _tabIndex,
+ onChanged: (i) => setState(() => _tabIndex = i),
+ ),
+                if (_tabIndex == 0)
+                  ElevatedButton.icon(
+                    onPressed: _addStaffDialog,
+                    icon: const Icon(Icons.person_add_outlined),
+                    label: Text(strings.t('add_staff')),
+                  ),
+              ],
+            ),
           ),
         ),
         Expanded(

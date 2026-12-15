@@ -125,7 +125,7 @@ class _QuoteOrdersPanelState extends ConsumerState<QuoteOrdersPanel> {
                 return Padding(
                   padding: const EdgeInsetsDirectional.only(end: 8),
                   child: ChoiceChip(
-                    label: Text(t.toUpperCase()),
+                    label: Text(_siteTypeLabel(strings, t)),
                     selected: _siteType == t,
                     onSelected: (_) {
                       setState(() => _siteType = t);
@@ -163,5 +163,24 @@ class _QuoteOrdersPanelState extends ConsumerState<QuoteOrdersPanel> {
         ],
       ),
     );
+  }
+
+  String _siteTypeLabel(AppStrings strings, String type) {
+    if (!strings.isArabic) {
+      return switch (type) {
+        'all' => 'All',
+        'event' => 'Events',
+        'ticket' => 'Tickets',
+        'quote' => 'Quotes',
+        _ => type.toUpperCase(),
+      };
+    }
+    return switch (type) {
+      'all' => 'الكل',
+      'event' => 'فعاليات',
+      'ticket' => 'تذاكر',
+      'quote' => 'عروض أسعار',
+      _ => type,
+    };
   }
 }

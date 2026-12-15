@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/widgets/section_tabs.dart';
 import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../data/staff_repository.dart';
@@ -126,8 +127,10 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
                 TextField(
                   controller: meetingsCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Meetings Count',
+                  decoration: InputDecoration(
+                    labelText: strings.isArabic
+                        ? 'عدد الاجتماعات'
+                        : 'Meetings Count',
                   ),
                 ),
               ],
@@ -276,27 +279,11 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
           child: Row(
             children: [
               Expanded(
-                child: SegmentedButton<int>(
-                  segments: [
-                    ButtonSegment(
-                      value: 0,
-                      label: Text(strings.t('crm_tasks')),
-                    ),
-                    ButtonSegment(
-                      value: 1,
-                      label: Text(strings.t('crm_customers')),
-                    ),
-                    ButtonSegment(
-                      value: 2,
-                      label: Text(
-                        '${strings.t('crm_reminders')} (${_dueReminders.length})',
-                      ),
-                    ),
-                  ],
-                  selected: {_sectionIndex},
-                  onSelectionChanged: (s) =>
-                      setState(() => _sectionIndex = s.first),
-                ),
+                child: SectionTabs(
+ labels: [strings.t('crm_tasks'), strings.t('crm_customers'), '${strings.t('crm_reminders')} (${_dueReminders.length})'],
+ selectedIndex: _sectionIndex,
+ onChanged: (i) => setState(() => _sectionIndex = i),
+ ),
               ),
               const SizedBox(width: 8),
               IconButton(
@@ -415,7 +402,7 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
               return Padding(
                 padding: const EdgeInsetsDirectional.only(end: 8),
                 child: ChoiceChip(
-                  label: Text(s),
+                  label: Text(_crmStatusLabel(strings, s)),
                   selected: _statusFilter == s,
                   onSelected: (_) {
                     setState(() => _statusFilter = s);
@@ -462,7 +449,7 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
                                 [
                                   task.contactNumber,
                                   task.lastComment,
-                                  'Meetings: ${task.meetingsCount}',
+                                  '${strings.isArabic ? 'الاجتماعات' : 'Meetings'}: ${task.meetingsCount}',
                                 ].where((e) => e.isNotEmpty).join(' · '),
                               ),
                             ],
@@ -484,5 +471,26 @@ class _CrmPanelState extends ConsumerState<CrmPanel> {
         ),
       ],
     );
+  }
+
+  String _crmStatusLabel(AppStrings strings, String status) {
+    if (!strings.isArabic) {
+      return switch (status) {
+        'all' => 'All',
+        'pending' => 'Pending',
+        'in_progress' => 'In Progress',
+        'completed' => 'Completed',
+        'cancelled' => 'Cancelled',
+        _ => status,
+      };
+    }
+    return switch (status) {
+      'all' => 'الكل',
+      'pending' => 'قيد الانتظار',
+      'in_progress' => 'قيد التنفيذ',
+      'completed' => 'مكتمل',
+      'cancelled' => 'ملغي',
+      _ => status,
+    };
   }
 }

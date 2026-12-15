@@ -11,6 +11,7 @@
 const express = require('express');
 const { getPool } = require('../db/pool');
 const { requireRole } = require('../middleware/auth');
+const { requireVisibility } = require('../middleware/visibility');
 const rg = require('../services/royal-gate');
 const { buildQuotePdf } = require('../services/rg-pdf');
 const { saveOfferImage } = require('../services/party-offers');
@@ -111,7 +112,7 @@ async function readPackage(pool, id) {
 // ---------------------------------------------------------------------------
 // Catalogue
 // ---------------------------------------------------------------------------
-router.get('/rg/catalog', requireRole('manager', 'staff'), async (_req, res, next) => {
+router.get('/rg/catalog', requireRole('manager', 'staff'), requireVisibility('staff', 'quotes'), async (_req, res, next) => {
   try {
     const pool = getPool();
     const catalog = await rg.loadCatalog(pool);
@@ -237,7 +238,7 @@ function newItemSlug(category) {
   return `${category}-custom-${stamp}${rand}`;
 }
 
-router.post('/rg/items', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/rg/items', requireRole('manager', 'staff'), requireVisibility('staff', 'quotes'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const pool = getPool();
@@ -285,7 +286,7 @@ router.post('/rg/items', requireRole('manager', 'staff'), async (req, res, next)
   }
 });
 
-router.patch('/rg/items/:id', requireRole('manager', 'staff'), async (req, res, next) => {
+router.patch('/rg/items/:id', requireRole('manager', 'staff'), requireVisibility('staff', 'quotes'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const body = req.body || {};
@@ -345,7 +346,7 @@ async function savePackageItems(client, packageId, items) {
   }
 }
 
-router.post('/rg/packages', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/rg/packages', requireRole('manager', 'staff'), requireVisibility('staff', 'quotes'), async (req, res, next) => {
   const pool = getPool();
   const client = await pool.connect();
   try {
@@ -472,7 +473,7 @@ router.delete('/rg/packages/:id', requireRole('manager'), async (req, res, next)
 // ---------------------------------------------------------------------------
 // Custom request: compute, and the PDF the booking forms already print
 // ---------------------------------------------------------------------------
-router.post('/rg/quote', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/rg/quote', requireRole('manager', 'staff'), requireVisibility('staff', 'quotes'), async (req, res, next) => {
   try {
     const pool = getPool();
     const catalog = await rg.loadCatalog(pool);
@@ -485,7 +486,7 @@ router.post('/rg/quote', requireRole('manager', 'staff'), async (req, res, next)
 
 // Confirm a custom quote into the durable booking log. Prices and totals are
 // recalculated from the current server-side catalog, never trusted from the client.
-router.post('/rg/quote-orders', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/rg/quote-orders', requireRole('manager', 'staff'), requireVisibility('staff', 'quotes'), async (req, res, next) => {
   try {
     const pool = getPool();
     const body = req.body || {};
@@ -545,7 +546,7 @@ router.post('/rg/quote-orders', requireRole('manager', 'staff'), async (req, res
   }
 });
 
-router.get('/rg/quote-orders', requireRole('manager', 'staff'), async (_req, res, next) => {
+router.get('/rg/quote-orders', requireRole('manager', 'staff'), requireVisibility('staff', 'quote_orders'), async (_req, res, next) => {
   try {
     const result = await getPool().query(
       `SELECT id, created_by_name, request_snapshot, quote_snapshot, created_at
@@ -559,7 +560,7 @@ router.get('/rg/quote-orders', requireRole('manager', 'staff'), async (_req, res
   }
 });
 
-router.get('/rg/site-bookings', requireRole('manager', 'staff'), async (req, res, next) => {
+router.get('/rg/site-bookings', requireRole('manager', 'staff'), requireVisibility('staff', 'quote_orders'), async (req, res, next) => {
   try {
     const type = ['all', 'event', 'ticket', 'quote'].includes(String(req.query.type || 'all'))
       ? String(req.query.type || 'all') : 'all';
@@ -616,7 +617,7 @@ router.get('/rg/site-bookings', requireRole('manager', 'staff'), async (req, res
   }
 });
 
-router.post('/rg/quote/pdf', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/rg/quote/pdf', requireRole('manager', 'staff'), requireVisibility('staff', 'quotes'), async (req, res, next) => {
   try {
     const pool = getPool();
     const catalog = await rg.loadCatalog(pool);

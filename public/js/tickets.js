@@ -80,7 +80,7 @@
           </span>
         </label>` : ''}
       </div>
-      ${fawryLive ? '' : '<p class="muted" style="font-size:0.8rem;margin:6px 0 0;">فوري مش متاح للدفع دلوقتي لحد ما حساب التاجر يتربط. الدفع المتاح حالياً انستا باي مع صورة التحويل وتأكيد المدير.</p>'}`;
+      ${fawryLive ? '' : '<p class="muted" style="font-size:0.8rem;margin:6px 0 0;">فوري مش متاح للدفع دلوقتي. الدفع المتاح حالياً انستا باي مع صورة التحويل وتأكيد المدير.</p>'}`;
   }
 
   function fawryLabelSafe(value) {
@@ -123,6 +123,12 @@
     }
 
     async function load() {
+      const clientVis = root.__layaliPortalVisibility && root.__layaliPortalVisibility.client;
+      if (clientVis && clientVis.gallery === false && clientVis.party_offers === false) {
+        state.events = [];
+        render();
+        return;
+      }
       try {
         const data = await api('/api/tickets/upcoming');
         state = {
@@ -162,6 +168,27 @@
             <label class="form-label">صورة تحويل انستا باي (مطلوبة)</label>
             <label class="file-pick" for="ticket-transfer"><span class="file-pick-btn">اختر صورة التحويل</span><span class="file-pick-name" data-file-name-for="ticket-transfer">لم يتم اختيار صورة</span><input class="file-pick-input" id="ticket-transfer" type="file" accept="image/*"></label>
           </div>
+          ${!(root.__layaliPortalVisibility && root.__layaliPortalVisibility.client && root.__layaliPortalVisibility.client.promo_code === false) ? `
+          <div class="form-group">
+            <label class="form-label" for="ticket-promo-code">كود الخصم (اختياري)</label>
+            <div style="display:flex; gap:8px;">
+              <input class="form-control" id="ticket-promo-code" placeholder="أدخل كود الخصم" style="flex:1;">
+              <button type="button" class="btn btn-secondary btn-sm" id="ticket-promo-apply">تطبيق</button>
+            </div>
+            <div id="ticket-promo-msg" class="muted" style="font-size:0.82rem; margin-top:4px;"></div>
+          </div>` : ''}
+          <div class="form-group">
+            <label class="form-label" for="ticket-referral-code">كود دعوة صديق (اختياري)</label>
+            <div style="display:flex; gap:8px;">
+              <input class="form-control" id="ticket-referral-code" placeholder="مثال: LAYALI-XXXXXX" style="flex:1;">
+              <button type="button" class="btn btn-secondary btn-sm" id="ticket-referral-apply">تحقق</button>
+            </div>
+            <div id="ticket-referral-msg" class="muted" style="font-size:0.82rem; margin-top:4px;"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="ticket-redeem-points">استبدال نقاط الولاء (اختياري)</label>
+            <input class="form-control tabular" id="ticket-redeem-points" type="number" min="0" value="0" placeholder="عدد النقاط">
+          </div>
           <div class="ticket-total-row">
             <span>الإجمالي</span>
             <strong class="tabular" id="ticket-total">${fmt(event.ticketPrice)}</strong>
@@ -176,6 +203,15 @@
 
       const countInput = overlay.querySelector('#ticket-count');
       const totalBox = overlay.querySelector('#ticket-total');
+      const promoInput = overlay.querySelector('#ticket-promo-code');
+      const promoApplyBtn = overlay.querySelector('#ticket-promo-apply');
+      const promoMsg = overlay.querySelector('#ticket-promo-msg');
+      const referralInput = overlay.querySelector('#ticket-referral-code');
+      const referralApplyBtn = overlay.querySelector('#ticket-referral-apply');
+      const referralMsg = overlay.querySelector('#ticket-referral-msg');
+      const redeemInput = overlay.querySelector('#ticket-redeem-points');
+      let appliedPromo = null;
+      let appliedReferral = null;
       const transferBox = overlay.querySelector('#ticket-transfer-box');
       const transferInput = overlay.querySelector('#ticket-transfer');
       const transferLabel = overlay.querySelector('[data-file-name-for="ticket-transfer"]');
@@ -196,12 +232,108 @@
         if (event.target === overlay) close();
       });
 
-      const syncTotal = () => {
+      const computeCurrentBaseTotal = () => {
         const n = Math.max(1, Math.min(cap, Number(countInput.value) || 1));
         countInput.value = n;
-        totalBox.textContent = fmt(n * Number(event.ticketPrice));
+        return n * Number(event.ticketPrice);
+      };
+
+      const renderTotal = () => {
+        const base = computeCurrentBaseTotal();
+        let current = base;
+        if (appliedPromo) {
+          const discount = appliedPromo.discountType === 'percent'
+            ? (current * Number(appliedPromo.discountValue)) / 100
+            : Number(appliedPromo.discountValue);
+          current = Math.max(0, current - Math.min(current, discount));
+        }
+        if (appliedReferral) {
+          const refDisc = Math.min(50, Math.round(current * 0.25));
+          current = Math.max(0, current - Math.min(current, refDisc));
+        }
+        const pts = Math.max(0, Math.floor(Number(redeemInput && redeemInput.value) || 0));
+        if (pts > 0) {
+          current = Math.max(0, current - Math.min(current, pts));
+        }
+        const finalVal = Math.round(current * 100) / 100;
+        if (finalVal < base) {
+          totalBox.textContent = `${fmt(finalVal)} (بدلاً من ${fmt(base)})`;
+        } else {
+          totalBox.textContent = fmt(base);
+        }
+      };
+
+      const syncTotal = () => {
+        renderTotal();
       };
       countInput.addEventListener('input', syncTotal);
+      if (redeemInput) redeemInput.addEventListener('input', syncTotal);
+
+      if (referralApplyBtn && referralInput) {
+        referralApplyBtn.addEventListener('click', async () => {
+          const code = String(referralInput.value || '').trim();
+          if (!code) {
+            appliedReferral = null;
+            if (referralMsg) {
+              referralMsg.style.color = 'var(--status-rejected)';
+              referralMsg.textContent = 'أدخل كود الدعوة أولاً.';
+            }
+            renderTotal();
+            return;
+          }
+          try {
+            const check = await api('/api/loyalty/validate-referral', {
+              method: 'POST',
+              body: { code, orderAmount: computeCurrentBaseTotal() }
+            });
+            appliedReferral = check;
+            if (referralMsg) {
+              referralMsg.style.color = 'var(--status-approved)';
+              referralMsg.textContent = `كود دعوة صحيح (${check.code}): خصم ${fmt(check.discountAmount)}`;
+            }
+            renderTotal();
+          } catch (err) {
+            appliedReferral = null;
+            if (referralMsg) {
+              referralMsg.style.color = 'var(--status-rejected)';
+              referralMsg.textContent = err.message;
+            }
+            renderTotal();
+          }
+        });
+      }
+
+      if (promoApplyBtn && promoInput) {
+        promoApplyBtn.addEventListener('click', async () => {
+          const code = String(promoInput.value || '').trim();
+          if (!code) {
+            appliedPromo = null;
+            if (promoMsg) {
+              promoMsg.style.color = 'var(--status-rejected)';
+              promoMsg.textContent = 'أدخل كود الخصم أولاً.';
+            }
+            renderTotal();
+            return;
+          }
+          try {
+            const base = computeCurrentBaseTotal();
+            const check = await api(`/api/promos/validate?code=${encodeURIComponent(code)}&amount=${encodeURIComponent(String(base))}`);
+            appliedPromo = check;
+            if (promoMsg) {
+              promoMsg.style.color = 'var(--status-approved)';
+              promoMsg.textContent = `تم تطبيق (${check.code}): خصم ${fmt(check.discountAmount)}`;
+            }
+            renderTotal();
+          } catch (err) {
+            appliedPromo = null;
+            if (promoMsg) {
+              promoMsg.style.color = 'var(--status-rejected)';
+              promoMsg.textContent = err.message;
+            }
+            renderTotal();
+          }
+        });
+      }
       overlay.querySelectorAll('input[name="ticket-method"]').forEach((radio) => {
         radio.addEventListener('change', () => {
           const method = overlay.querySelector('input[name="ticket-method"]:checked').value;
@@ -219,6 +351,9 @@
             transferImage = await readImageFile(transferInput.files && transferInput.files[0]);
             if (!transferImage) throw new Error('ارفع صورة التحويل الأول.');
           }
+          const promoCodeValue = promoInput ? String(promoInput.value || '').trim() : '';
+          const referralCodeValue = referralInput ? String(referralInput.value || '').trim() : '';
+          const redeemPointsValue = redeemInput ? Math.max(0, Math.floor(Number(redeemInput.value) || 0)) : 0;
           const data = await api('/api/tickets', {
             method: 'POST',
             body: {
@@ -226,7 +361,10 @@
               offerId: event.offerId || undefined,
               tickets: Number(countInput.value),
               method,
-              transferImage
+              transferImage,
+              promoCode: promoCodeValue || undefined,
+              referralCode: referralCodeValue || undefined,
+              redeemPoints: redeemPointsValue || undefined
             }
           });
           const lines = (data.payment && data.payment.instructions && data.payment.instructions.lines) || [];
@@ -548,6 +686,12 @@
     }
 
     async function load() {
+      const clientVis = root.__layaliPortalVisibility && root.__layaliPortalVisibility.client;
+      if (clientVis && clientVis.gallery === false && clientVis.party_offers === false) {
+        state.events = [];
+        render();
+        return;
+      }
       try {
         const [upcoming, pending] = await Promise.all([
           api('/api/tickets/upcoming'),

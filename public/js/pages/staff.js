@@ -42,6 +42,114 @@
   let staffEmailCtrl = null;
   let staffRgCtrl = null;
   let staffPartyOffersCtrl = null;
+  let staffTicketsCtrl = null;
+  let staffOpenPanelFn = null;
+  let staffActivePanel = '';
+  let staffWorkspaceShown = false;
+
+  const STAFF_PANEL_VIS_KEY = {
+    bookings: 'bookings',
+    qr: 'qr',
+    offers: 'offers',
+    crm: 'crm',
+    quotes: 'quotes',
+    'quote-orders': 'quote_orders',
+    reports: 'reports',
+    notifications: 'notifications',
+    email: 'email',
+    tickets: 'tickets'
+  };
+
+  let staffVisibility = {
+    bookings: true,
+    qr: true,
+    offers: true,
+    crm: true,
+    quotes: true,
+    quote_orders: true,
+    reports: true,
+    notifications: true,
+    email: true,
+    tickets: true
+  };
+
+  function isStaffPanelAllowed(slug) {
+    if (!slug) return true;
+    const key = STAFF_PANEL_VIS_KEY[slug];
+    if (!key) return false;
+    return staffVisibility[key] !== false;
+  }
+
+  function applyStaffVisibility(vis) {
+    const prevVis = Object.assign({}, staffVisibility);
+    if (vis && typeof vis === 'object') {
+      Object.keys(staffVisibility).forEach((k) => {
+        if (typeof vis[k] === 'boolean') staffVisibility[k] = vis[k];
+      });
+    }
+    const cardsBox = document.getElementById('staff-cards');
+    let visibleCount = 0;
+    document.querySelectorAll('#staff-cards [data-staff-open]').forEach((btn) => {
+      const slug = btn.getAttribute('data-staff-open');
+      const allowed = isStaffPanelAllowed(slug);
+      btn.classList.toggle('hidden', !allowed);
+      if (allowed) visibleCount += 1;
+    });
+    document.querySelectorAll('#staff-workspace [data-panel]').forEach((el) => {
+      const slug = el.getAttribute('data-panel');
+      if (!isStaffPanelAllowed(slug)) el.classList.add('hidden');
+    });
+    const partyOfferBtn = document.getElementById('staff-party-offer-btn');
+    if (partyOfferBtn) {
+      partyOfferBtn.classList.toggle('hidden', !staffVisibility.offers);
+      if (!staffVisibility.offers) partyOfferBtn.classList.remove('active');
+    }
+    if (!staffVisibility.offers) {
+      document.getElementById('staff-party-offer-section')?.classList.add('hidden');
+    }
+    if (cardsBox) {
+      let emptyEl = document.getElementById('staff-cards-empty');
+      if (visibleCount === 0) {
+        if (!emptyEl) {
+          emptyEl = document.createElement('div');
+          emptyEl.id = 'staff-cards-empty';
+          emptyEl.className = 'card-subtle muted';
+          emptyEl.style.gridColumn = '1 / -1';
+          emptyEl.textContent = 'لا توجد أقسام متاحة حالياً — تواصل مع المدير.';
+          cardsBox.appendChild(emptyEl);
+        }
+        emptyEl.classList.remove('hidden');
+      } else if (emptyEl) {
+        emptyEl.classList.add('hidden');
+      }
+    }
+    if (staffActivePanel && !isStaffPanelAllowed(staffActivePanel) && typeof staffOpenPanelFn === 'function') {
+      staffOpenPanelFn('');
+    }
+    if (staffWorkspaceShown) {
+      if (!prevVis.notifications && staffVisibility.notifications) loadNotifications();
+      if (!prevVis.bookings && staffVisibility.bookings) {
+        loadBookings();
+        loadEvents();
+      }
+      if (!prevVis.crm && staffVisibility.crm) {
+        loadStaffCrmTasks();
+        loadStaffReminders();
+      }
+      if (!prevVis.email && staffVisibility.email && staffEmailCtrl) staffEmailCtrl.loadEmailData();
+      if (!prevVis.offers && staffVisibility.offers && staffPartyOffersCtrl) staffPartyOffersCtrl.reload();
+    }
+  }
+
+  async function loadStaffVisibility() {
+    try {
+      const res = await api('/api/portal-visibility');
+      const vis = res && res.visibility && res.visibility.staff;
+      if (vis) applyStaffVisibility(vis);
+    } catch (_err) {
+      applyStaffVisibility();
+    }
+  }
 
   async function loadNotifications() {
     const container = document.getElementById('staff-notifications');
@@ -729,6 +837,7 @@
   async function refreshUserLabel() {
     const workspace = document.getElementById('staff-workspace');
     if (!workspace || workspace.classList.contains('hidden')) return;
+    loadStaffVisibility();
     try {
       const me = await api('/api/auth/me');
       if (me.user) applyUserLabel(me.user.full_name || me.user.username, me.user.username);
@@ -738,16 +847,22 @@
   }
 
   function showWorkspace(user) {
+    staffWorkspaceShown = true;
     document.getElementById('staff-login-gate').classList.add('hidden');
     document.getElementById('staff-workspace').classList.remove('hidden');
     document.getElementById('staff-nav-session').classList.remove('hidden');
     applyUserLabel(user.full_name || user.username, user.username);
-    loadNotifications();
-    loadBookings();
-    loadEvents();
-    loadStaffCrmTasks();
-    loadStaffReminders();
-    if (staffEmailCtrl) staffEmailCtrl.loadEmailData();
+    applyStaffVisibility();
+    if (staffVisibility.notifications) loadNotifications();
+    if (staffVisibility.bookings) {
+      loadBookings();
+      loadEvents();
+    }
+    if (staffVisibility.crm) {
+      loadStaffCrmTasks();
+      loadStaffReminders();
+    }
+    if (staffVisibility.email && staffEmailCtrl) staffEmailCtrl.loadEmailData();
   }
 
   function showLoginGate() {
@@ -757,6 +872,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
+    await loadStaffVisibility();
     await loadPriceSettings();
     renderStaffChairOptions();
     window.addEventListener('focus', refreshUserLabel);
@@ -834,8 +950,12 @@
     function openPanel(slug, options) {
       const opts = options || {};
       const wanted = slug || '';
-      const active = panelEls().some((el) => el.getAttribute('data-panel') === wanted) ? wanted : '';
-      panelEls().forEach((el) => el.classList.toggle('hidden', el.getAttribute('data-panel') !== active));
+      const active = isStaffPanelAllowed(wanted) && panelEls().some((el) => el.getAttribute('data-panel') === wanted) ? wanted : '';
+      staffActivePanel = active;
+      panelEls().forEach((el) => {
+        const panelSlug = el.getAttribute('data-panel');
+        el.classList.toggle('hidden', !isStaffPanelAllowed(panelSlug) || panelSlug !== active);
+      });
       document.getElementById('staff-cards')?.classList.toggle('hidden', Boolean(active));
       document.getElementById('staff-panel-bar')?.classList.toggle('hidden', !active);
       const titleBox = document.getElementById('staff-panel-title');
@@ -843,6 +963,27 @@
       document.querySelectorAll('[data-staff-open]').forEach((btn) => {
         btn.classList.toggle('active', btn.getAttribute('data-staff-open') === active);
       });
+      if (active === 'tickets' && !staffTicketsCtrl && window.LayaliTickets) {
+        staffTicketsCtrl = window.LayaliTickets.mountDesk({ prefix: 'staff', containerId: 'staff-tickets-mount', canManageSettings: false });
+      }
+      if (active === 'quotes' && !staffRgCtrl && window.LayaliRG) {
+        staffRgCtrl = window.LayaliRG.mount({
+          prefix: 'staff',
+          containerId: 'staff-rg-mount',
+          canEditPrices: false,
+          canEditPackages: false,
+          canEditItems: true,
+          canDeleteItems: false
+        });
+      }
+      if (active === 'offers' && !staffPartyOffersCtrl && window.LayaliPartyOffers) {
+        staffPartyOffersCtrl = window.LayaliPartyOffers.mount({
+          prefix: 'staff',
+          formContainerId: 'staff-party-offer-form',
+          listContainerId: 'staff-party-offers-list',
+          canEdit: false
+        });
+      }
       if (active === 'reports' && window.LayaliDashboard) window.LayaliDashboard.mount('staff');
       if (active === 'quote-orders' && window.LayaliRGOrders) {
         if (!staffBookingsLogCtrl) staffBookingsLogCtrl = window.LayaliRGOrders.mount({
@@ -858,6 +999,7 @@
       }
       if (active && !opts.keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    staffOpenPanelFn = openPanel;
 
     document.querySelectorAll('[data-staff-open]').forEach((btn) => {
       btn.addEventListener('click', () => openPanel(btn.getAttribute('data-staff-open')));
@@ -866,27 +1008,38 @@
     window.addEventListener('popstate', () => openPanel(hashPanel(), { fromHash: true }));
     openPanel(hashPanel(), { fromHash: true, keepScroll: true });
 
-    if (window.LayaliTickets) {
-      window.LayaliTickets.mountDesk({ prefix: 'staff', containerId: 'staff-tickets-mount', canManageSettings: false });
+    if (window.LayaliTickets && staffVisibility.tickets) {
+      staffTicketsCtrl = window.LayaliTickets.mountDesk({ prefix: 'staff', containerId: 'staff-tickets-mount', canManageSettings: false });
     }
 
     if (window.LayaliRG) {
-      staffRgCtrl = window.LayaliRG.mount({
-        prefix: 'staff',
-        containerId: 'staff-rg-mount',
-        canEditPrices: false,
-        canEditPackages: false,
-        canEditItems: true,
-        canDeleteItems: false
-      });
+      if (staffVisibility.quotes) {
+        staffRgCtrl = window.LayaliRG.mount({
+          prefix: 'staff',
+          containerId: 'staff-rg-mount',
+          canEditPrices: false,
+          canEditPackages: false,
+          canEditItems: true,
+          canDeleteItems: false
+        });
+      }
       const rgRefreshBtn = document.getElementById('staff-rg-refresh-btn');
-      if (rgRefreshBtn && staffRgCtrl) rgRefreshBtn.addEventListener('click', () => staffRgCtrl.reload());
+      if (rgRefreshBtn) rgRefreshBtn.addEventListener('click', () => { if (staffRgCtrl) staffRgCtrl.reload(); });
     }
 
-    document.getElementById('staff-refresh-btn').addEventListener('click', () => {
-      loadNotifications();
-      loadBookings();
-      loadStaffCrmTasks();
+    document.getElementById('staff-refresh-btn').addEventListener('click', async () => {
+      await loadStaffVisibility();
+      if (staffVisibility.notifications) loadNotifications();
+      if (staffVisibility.bookings) {
+        loadBookings();
+        loadEvents();
+      }
+      if (staffVisibility.crm) {
+        loadStaffCrmTasks();
+        loadStaffReminders();
+      }
+      if (staffVisibility.email && staffEmailCtrl) staffEmailCtrl.loadEmailData();
+      if (staffVisibility.offers && staffPartyOffersCtrl) staffPartyOffersCtrl.reload();
     });
 
     const staffRemindersRefreshBtn = document.getElementById('staff-reminders-refresh-btn');
@@ -919,19 +1072,23 @@
       });
     }
     if (window.LayaliPartyOffers) {
-      staffPartyOffersCtrl = window.LayaliPartyOffers.mount({
-        prefix: 'staff',
-        formContainerId: 'staff-party-offer-form',
-        listContainerId: 'staff-party-offers-list',
-        canEdit: false
-      });
+      if (staffVisibility.offers) {
+        staffPartyOffersCtrl = window.LayaliPartyOffers.mount({
+          prefix: 'staff',
+          formContainerId: 'staff-party-offer-form',
+          listContainerId: 'staff-party-offers-list',
+          canEdit: false
+        });
+      }
       const staffPartyRefreshBtn = document.getElementById('staff-party-offers-refresh-btn');
-      if (staffPartyRefreshBtn && staffPartyOffersCtrl) staffPartyRefreshBtn.addEventListener('click', () => staffPartyOffersCtrl.reload());
-      api('/api/rg/catalog').then((data) => {
-        if (staffPartyOffersCtrl && data && Array.isArray(data.venues)) {
-          staffPartyOffersCtrl.setVenueNames(data.venues.map((v) => v.nameAr));
-        }
-      }).catch(() => {});
+      if (staffPartyRefreshBtn) staffPartyRefreshBtn.addEventListener('click', () => { if (staffPartyOffersCtrl) staffPartyOffersCtrl.reload(); });
+      if (staffVisibility.offers && staffVisibility.quotes) {
+        api('/api/rg/catalog').then((data) => {
+          if (staffPartyOffersCtrl && data && Array.isArray(data.venues)) {
+            staffPartyOffersCtrl.setVenueNames(data.venues.map((v) => v.nameAr));
+          }
+        }).catch(() => {});
+      }
     }
 
     document.getElementById('staff-mode-pkg-btn').addEventListener('click', () => setStaffBookingMode('package'));

@@ -60,7 +60,18 @@ class ServerConfig {
     return uri.replace(path: cleanPath).toString();
   }
 
-  /// Returns the default local backend URL for the current platform.
-  static String defaultBaseUrl({bool isAndroid = false}) =>
-      isAndroid ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
+  /// Optional compile-time override via `--dart-define=LAYALIN_BASE_URL=...`.
+  static const String _envBaseUrl = String.fromEnvironment('LAYALIN_BASE_URL');
+
+  /// Returns the default backend URL for the current platform.
+  static String defaultBaseUrl({bool isAndroid = false}) {
+    if (_envBaseUrl.trim().isNotEmpty) {
+      try {
+        return normalizeUrl(_envBaseUrl);
+      } on FormatException {
+        // Ignore invalid compile-time override and fall back to platform default.
+      }
+    }
+    return isAndroid ? 'http://192.168.1.7:3000' : 'http://localhost:3000';
+  }
 }

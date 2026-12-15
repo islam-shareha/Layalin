@@ -17,6 +17,7 @@
 const express = require('express');
 const { getPool } = require('../db/pool');
 const { requireRole } = require('../middleware/auth');
+const { requireVisibility } = require('../middleware/visibility');
 const { registerEquipmentPrices, loadEquipmentPrices } = require('./api');
 
 const router = express.Router();
@@ -53,7 +54,7 @@ router.get('/event-equipment', async (_req, res, next) => {
   }
 });
 
-router.post('/event-equipment', requireRole('manager', 'staff'), async (req, res, next) => {
+router.post('/event-equipment', requireRole('manager', 'staff'), requireVisibility('staff', 'bookings'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const name = readName(body.name);
@@ -80,7 +81,7 @@ router.post('/event-equipment', requireRole('manager', 'staff'), async (req, res
   }
 });
 
-router.patch('/event-equipment/:slug', requireRole('manager', 'staff'), async (req, res, next) => {
+router.patch('/event-equipment/:slug', requireRole('manager', 'staff'), requireVisibility('staff', 'bookings'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const fields = [];

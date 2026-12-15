@@ -161,9 +161,25 @@ function createApp() {
     return res.json({ version: deploymentVersion });
   });
 
-  app.use('/api', (_req, res, next) => {
+  app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store, private');
-    next();
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !req.path.startsWith('/webhooks')) {
+      const origin = String(req.headers.origin || '').trim();
+      const referer = String(req.headers.referer || '').trim();
+      const expectedHost = String(req.get('host') || '').toLowerCase();
+      const sourceUrl = origin || referer;
+      if (sourceUrl && expectedHost) {
+        try {
+          const parsed = new URL(sourceUrl);
+          if (parsed.host.toLowerCase() !== expectedHost) {
+            return res.status(403).json({ error: 'طلب مرفوض لحماية CSRF.' });
+          }
+        } catch (_err) {
+          return res.status(403).json({ error: 'طلب مرفوض لحماية CSRF.' });
+        }
+      }
+    }
+    return next();
   });
 
   function portalPage(allowedRoles, fileName) {

@@ -303,6 +303,10 @@ async function runSchemaAndSeed() {
   await pool.query(fs.readFileSync(businessFeaturesMigrationPath, 'utf8'));
   const auditLogsMigrationPath = path.join(__dirname, 'migrations', '2026-12-13-audit-logs.sql');
   await pool.query(fs.readFileSync(auditLogsMigrationPath, 'utf8'));
+  const perfIndexesMigrationPath = path.join(__dirname, 'migrations', '2026-12-13-performance-indexes.sql');
+  await pool.query(fs.readFileSync(perfIndexesMigrationPath, 'utf8'));
+  const advancedFeaturesMigrationPath = path.join(__dirname, 'migrations', '2026-12-14-advanced-features.sql');
+  await pool.query(fs.readFileSync(advancedFeaturesMigrationPath, 'utf8'));
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS email text NOT NULL DEFAULT ''");
   await pool.query(
     "CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique_idx ON users (LOWER(email)) WHERE email IS NOT NULL AND email <> ''"
